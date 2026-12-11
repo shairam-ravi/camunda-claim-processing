@@ -37,13 +37,20 @@
 - **Compensation:** `bpmn:boundaryEvent` with `compensateEventDefinition`, attached by `association` to a handler with `isForCompensation="true"`. For a multi-instance activity, the handler is multi-instance over the same collection. It is thrown from an event subprocess with an intermediate throw `compensateEventDefinition`, with no `activityRef`, which broadcasts it.
 
 ## Variables (D-4)
-Only IDs, routing fields and short decision fields are allowed: `requestId`, `claimIds`, `claimRoutes[{claimId, mode, assignee, slaDuration, dmnDecisionId}]`, `triagedBy`, `assignedBy`, `triageSla`, `decision`, `reason`, `decidedBy`, `verificationResults`.
+Only IDs, routing fields and short decision fields are allowed: `requestId`, `claimRoutes[{claimId, mode, assignee, slaDuration, dmnDecisionId, ruleInputs}]`, `triagedBy`, `assignedBy`, `triageSla`, `outcomeSla`, `decision`, `reason`, `decidedBy`, `verificationResults[{claimId, decision, reason, decidedBy}]`.
+- `ruleInputs` = `{amount, currency, daysSinceIncident}`: the minimum facts the DMN needs. The backend computes them at triage. Free text, claimant data and attributes stay in Postgres.
+- Multi-instance call activities declare `decision`/`reason`/`decidedBy` as local inputs (`=null`), so parallel children don't overwrite each other's outputs.
+
+## Fixed names (tests depend on them)
+- Message `RequestCancelled`, correlation `=requestId`.
+- Job types: `task-notify`, `notify-overdue-triage`, `notify-sla-breach`, `record-decision`, `revert-decision`, `finalize-request`, `mark-request-rejected`, `mark-request-cancelled`.
+- DMN ids: `auto-verify-generic`, `auto-verify-insurance`, `auto-verify-expense`. Each outputs `{decision, reason}` with hit policy FIRST.
 
 ## DI placeholder grid (create mode only)
 These values exist only so Desktop Modeler can open the file. The user re-lays it out once.
-- Participant at x=160, y=80. Lane label strip 30 px. Each lane is 200 px high, stacked in lane order. The participant's width is `30 + 60 + columns×150 + 60`.
+- Participant at x=160, y=80. Lane label strip 30 px, so lanes start at x=190. Each lane is **250 px** high, stacked in lane order. A lane holding an event subprocess grows to 450 px. The participant's width covers the last column plus 110.
 - Column *c* has x = 250 + c×150. A node's column is its order along the main path. Branch nodes take the column after the node they come from.
-- Row centre y = laneTop + 100. A second item in the same lane and column goes at y = laneTop + 160 (one sub-row only).
+- Main row centre y = laneTop + 80. A branch or SLA path goes in the sub-row, centre y = laneTop + 190, so a task in the main row (±40) and one in the sub-row don't overlap.
 - Sizes: tasks 100×80, events 36×36, gateways 50×50. Bounds are centred on (x+50, rowY).
 - Boundary events sit on the host's bottom edge: x = host.x + 64, y = host.y + 62.
 - An event subprocess is an expanded shape (`isExpanded="true"`) in its lane, below the main row, 400×150.

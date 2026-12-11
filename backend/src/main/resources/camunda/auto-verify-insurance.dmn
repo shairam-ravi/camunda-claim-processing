@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- R-5.1 / DEC-4: INSURANCE rules. Hit policy FIRST: late reporting wins over amount; last row is the catch-all. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+             id="Definitions_autoVerifyInsurance" name="Auto-verify: insurance" namespace="http://example.com/claims"
+             modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <decision id="auto-verify-insurance" name="Auto-verify insurance claim">
+    <decisionTable id="Table_autoVerifyInsurance" hitPolicy="FIRST">
+      <input id="Input_amount" label="Amount">
+        <inputExpression id="InputExpr_amount" typeRef="number"><text>ruleInputs.amount</text></inputExpression>
+      </input>
+      <input id="Input_days" label="Days since incident">
+        <inputExpression id="InputExpr_days" typeRef="number"><text>ruleInputs.daysSinceIncident</text></inputExpression>
+      </input>
+      <output id="Output_decision" label="Decision" name="decision" typeRef="string" />
+      <output id="Output_reason" label="Reason" name="reason" typeRef="string" />
+      <rule id="Rule_insuranceLate">
+        <inputEntry id="In_insuranceLate_amount"><text>-</text></inputEntry>
+        <inputEntry id="In_insuranceLate_days"><text>&gt; 90</text></inputEntry>
+        <outputEntry id="Out_insuranceLate_decision"><text>"REJECTED"</text></outputEntry>
+        <outputEntry id="Out_insuranceLate_reason"><text>"Reported more than 90 days after the incident"</text></outputEntry>
+      </rule>
+      <rule id="Rule_insuranceSmall">
+        <inputEntry id="In_insuranceSmall_amount"><text>&lt;= 1000</text></inputEntry>
+        <inputEntry id="In_insuranceSmall_days"><text>-</text></inputEntry>
+        <outputEntry id="Out_insuranceSmall_decision"><text>"APPROVED"</text></outputEntry>
+        <outputEntry id="Out_insuranceSmall_reason"><text>"Amount within insurance auto-approval limit (1000)"</text></outputEntry>
+      </rule>
+      <rule id="Rule_insuranceCatchAll">
+        <inputEntry id="In_insuranceCatchAll_amount"><text>-</text></inputEntry>
+        <inputEntry id="In_insuranceCatchAll_days"><text>-</text></inputEntry>
+        <outputEntry id="Out_insuranceCatchAll_decision"><text>"INCONCLUSIVE"</text></outputEntry>
+        <outputEntry id="Out_insuranceCatchAll_reason"><text>"Above auto-approval limit; manual review needed"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

@@ -16,7 +16,7 @@ Scope is the **1.5-day MVP** in `docs/PLAN.md`. Items marked **[Deferred]** are 
 - **D-1** The workflow engine is Camunda 8 Self-Managed **8.10.13**: one Orchestration Cluster container with PostgreSQL secondary storage (`infra/docker-compose.yml`).
 - **D-2** The backend uses Java 21 and Spring Boot **4.1.3** (the version the 8.10.13 starter requires). A custom tasklist UI is built with React.
 - **D-3** This is an interview demo, so licensing is out of scope.
-- **D-4** Claim business data lives in Postgres. Process variables carry only IDs and routing fields, plus the short `decision`, `reason` and `decidedBy` that a verification returns.
+- **D-4** Claim business data lives in Postgres. Process variables carry only IDs and routing fields, plus the short `decision`, `reason` and `decidedBy` that a verification returns. The only claim facts allowed are `ruleInputs` (amount, currency, days since the incident), which the DMN needs. The backend computes them at triage.
 
 ### Intake
 - **R-1** A claim request arrives by email or by file upload. One request can contain one or more claims.

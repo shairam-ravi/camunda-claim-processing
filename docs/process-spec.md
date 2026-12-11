@@ -1,0 +1,55 @@
+# Process specification & traceability
+
+The `bpmn-modeler` skill generates and maintains this file. The source of truth for behaviour is `docs/REQUIREMENTS.md`.
+
+## Processes
+| Process id | File | Lanes |
+|---|---|---|
+| `claim-request` | `backend/src/main/resources/camunda/claim-request.bpmn` | Intake system · Claims admin · Request coordinator |
+| `claim-verification` | `backend/src/main/resources/camunda/claim-verification.bpmn` | Verification engine · Claims handler · Claims admin |
+| `auto-verify-generic` / `-insurance` / `-expense` | `backend/src/main/resources/camunda/*.dmn` | n/a (DMN, hit policy FIRST, catch-all row last) |
+
+CPT classes: `ClaimRequestProcessTest` (CRP), `ClaimVerificationProcessTest` (CVP) and `AutoVerifyRulesTest` (AVR), all in `backend/src/test/java/com/example/claims/process/`.
+
+## Traceability
+| Req | Behaviour (one line) | BPMN elements (ids) | CPT test | Job types | Status |
+|---|---|---|---|---|---|
+| R-2 | New request lands as a triage task for claims-admins | Event_requestReceived, Task_triageClaims | CRP.triageCreatedForAdminGroup | task-notify | done |
+| R-4 | Every user task notifies its group or assignee | taskListeners (creating, assigning) on every user task | all CRP/CVP tests (listener jobs must complete); lint rule | task-notify | done (model); worker in step 6 |
+| R-3 | Each claim is routed AUTO or MANUAL to a named user | Task_triageClaims → Task_verifyClaim (MI call activity), Gateway_verificationMode | CRP.fansOutOneVerificationPerClaim, CVP.manualTaskAssignedToChosenUser | | done |
+| R-3.2 | No routed claims → request rejected | Gateway_anyClaimsToVerify (default Flow_noClaims), Task_markRequestRejected, Event_requestRejected | CRP.emptyRoutesRejectsRequest | mark-request-rejected | done (model) |
+| R-3.3 | Cancel before recording → children terminated, nothing reverted | SubProcess_requestCancelled, Event_cancelRequested, Event_revertRecordedDecisions (no-op), Task_markRequestCancelled | CRP.cancelDuringVerificationTerminatesChildrenWithoutCompensation | mark-request-cancelled | done (model) |
+| R-3.3 | Cancel after recording → every recorded decision reverted | Event_recordDecisionCompensation → Task_revertDecision (MI, isForCompensation) | CRP.cancelDuringOutcomeApprovalRevertsRecordedDecisions | revert-decision | done (model) |
+| R-5 | One verification subprocess per claim; it only decides (DEC-3) | claim-verification, Task_verifyClaim MI output → verificationResults | CRP.fansOutOneVerificationPerClaim | | done |
+| R-5.1 | AUTO: DMN decides; inconclusive or unknown mode → admin review | Task_evaluateClaimRules, Gateway_autoResult, Gateway_toReview, Task_reviewClaim | CVP.autoApproved…, autoRejected…, autoInconclusiveGoesToAdminReview, unknownModeGoesToAdminReview; AVR.decisionTable (10 rows) | | done |
+| R-5.2 | Manual decision APPROVED/REJECTED + reason | Task_verifyClaim, Task_reviewClaim → Gateway_verified | CVP.manualTaskAssignedToChosenUser | | done |
+| R-5.3 | Record each decision, triaging admin approves the outcome, finalize | Task_recordDecision (MI), Task_approveOutcome, Task_finalizeRequest, Event_requestCompleted | CRP.recordsEachDecisionThenAwaitsOutcomeApproval, approvedOutcomeFinalizesRequest | record-decision, finalize-request | done (model) |
+| R-7 | User-task SLA breach notifies assignee and assigning admin; task stays open | Event_verificationSlaBreached, Event_reviewSlaBreached, Event_outcomeSlaBreached → notify tasks | CVP.verificationSlaBreachNotifiesButKeepsTask, reviewSlaBreachNotifiesButKeepsTask | notify-sla-breach | done (model) |
+| R-7.1 | Triage SLA breach notifies the admin group | Event_triageSlaBreached → Task_notifyOverdueTriage | CRP.triageSlaBreachNotifiesAdmins | notify-overdue-triage | done (model) |
+| R-1.x, R-6, U-1, O-1, O-2 | Intake, visibility, act-as, audit, idempotency | n/a (backend) | backend slice tests (steps 4–7) | | planned |
+
+"done (model)" means the process path is proven with a mocked worker, and the real worker comes in step 5 or 6.
+
+## Job types
+| Job type | Raised by | Worker class | Idempotency key |
+|---|---|---|---|
+| task-notify | task listeners (creating, assigning) on all user tasks | TaskNotifyWorker (step 6) | notification (recipient, type, task_key) |
+| notify-overdue-triage | Task_notifyOverdueTriage | SlaNotificationWorker (step 6) | notification (recipient, type, task_key) |
+| notify-sla-breach | Task_notifyVerificationSla, Task_notifyReviewSla, Task_notifyOverdueOutcome | SlaNotificationWorker (step 6) | notification (recipient, type, task_key) |
+| record-decision | Task_recordDecision (per result) | RecordDecisionWorker (step 5) | claim_event (claim_id, DECISION_RECORDED, job_key) |
+| revert-decision | Task_revertDecision (compensation, per result) | RevertDecisionWorker (step 5) | claim_event (claim_id, DECISION_REVERTED, job_key) |
+| finalize-request | Task_finalizeRequest | FinalizeRequestWorker (step 5) | request status already COMPLETED → no-op |
+| mark-request-rejected | Task_markRequestRejected | RequestStatusWorkers (step 5) | status already REJECTED → no-op |
+| mark-request-cancelled | Task_markRequestCancelled | RequestStatusWorkers (step 5) | status already CANCELLED → no-op |
+
+## Variables crossing the process boundary
+- **Start (claim-request):** `requestId`, `triageSla`, `outcomeSla`.
+- **Triage completion:** `claimRoutes[{claimId, mode, assignee, slaDuration, dmnDecisionId, ruleInputs{amount, currency, daysSinceIncident}}]`, `triagedBy`.
+- **Into claim-verification** (input mappings only): `requestId`, `claimId`, `mode`, `assignee`, `assignedBy`, `slaDuration`, `dmnDecisionId`, `ruleInputs`.
+- **Out of claim-verification:** `decision`, `reason`, `decidedBy`. These are collected in `verificationResults[{claimId, decision, reason, decidedBy}]`.
+- **Verify/review task completion:** `decision`, `reason`, `decidedBy`.
+
+## Change log
+| Date | Req IDs | Change |
+|---|---|---|
+| 2026-12-12 | all | Create mode: both processes and 3 DMNs generated test-first (25 CPT tests green), placeholder DI. Awaiting one-time lane layout in Desktop Modeler. |

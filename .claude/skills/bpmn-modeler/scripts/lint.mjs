@@ -62,6 +62,7 @@ function projectRules(definitions) {
     for (const lane of lanes) for (const n of lane.flowNodeRef || []) laneCount.set(n.id, (laneCount.get(n.id) || 0) + 1);
 
     const visit = (container, topLevel) => {
+      for (const a of container.artifacts || []) allElements.set(a.id, a);
       for (const el of container.flowElements || []) {
         allElements.set(el.id, el);
         if (topLevel && isA(el, 'bpmn:FlowNode') && (laneCount.get(el.id) || 0) !== 1) {
