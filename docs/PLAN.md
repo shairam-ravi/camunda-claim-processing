@@ -174,6 +174,14 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 | D1 PM | **3.** Compose, backend skeleton, Flyway. **4.** Intake. **5.** Workers, including revert-decision. |
 | D2 AM | **6.** Notifications and polling. **7.** Tasks facade and act-as. **8.** Frontend. **9.** Playwright smoke test, README demo script, `code-review`. |
 
+### Cut line
+If we're behind schedule at the **end of D1**, drop scope in this order until we're back on track:
+1. The Playwright smoke test. The CPT and unit tests still cover the behaviour.
+2. The "Simulate incoming email" button. The endpoint and its tests stay.
+3. The notification bell UI. The notification rows and the polling endpoint stay.
+
+Each item dropped gets a one-line note under "Deferred (production)".
+
 ## Doc changes in step 0
 - **`docs/PLAN.md`**: this plan.
 - **`docs/REQUIREMENTS.md`:**

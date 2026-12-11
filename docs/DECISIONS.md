@@ -21,6 +21,7 @@ Short records of why the system is built the way it is. Each entry says what was
   - "The compensation handler for a multi-instance activity is invoked only once, rather than for each item in the input collection."
 
   Recording in the child would leave decisions out of compensation's reach.
+- **"Approve request outcome" is a sign-off step.** The triaging admin confirms the recorded decisions before the request is completed and the sender is told. It is also **the realistic compensation window**: the only point where recorded decisions exist and the request is still open, so a cancellation there reverts them. The step stays in production too, because a final human sign-off is normal practice for claim outcomes.
 - **Consequence:** A cancellation during triage or verification has nothing to revert. The children are terminated and the claims are marked cancelled. Both cases have a CPT test.
 
 ## DEC-4 DMN failures are incidents, not BPMN errors
