@@ -1,0 +1,64 @@
+# Design decisions
+
+Short records of why the system is built the way it is. Each entry says what was decided for the MVP and, where it applies, what production would do instead.
+
+## DEC-1 Version pins
+- **Decision:** Camunda **8.10.13**, the latest stable release on 2026-12-12. Spring Boot **4.1.3**.
+- **Why:** `camunda-spring-boot-starter` and `camunda-process-test-spring` 8.10.13 both declare Spring Boot 4.1.3 in their POMs. Using a different Boot version risks incompatible dependencies.
+
+## DEC-2 One Camunda runtime: Orchestration Cluster with PostgreSQL secondary storage
+- **Decision:** `infra/docker-compose.yml` runs `camunda/camunda:8.10.13` with `camunda.data.secondary-storage.type: rdbms` against `postgres:16`. The same Postgres instance has a separate `claims` database for the app. There is no Elasticsearch, no Connectors and no c8run.
+- **Why:** 8.10 fully supports RDBMS secondary storage for the Orchestration Cluster, Operate and Tasklist. Optimize is not supported, and we don't need it. One database engine keeps the demo light.
+- **Tests:** Camunda Process Test starts its own runtime through Testcontainers, so `./mvnw test` doesn't depend on the compose stack.
+
+## DEC-3 Children decide, the parent records (to make compensation possible)
+- **Decision:** `claim-verification` only returns `{decision, reason, decidedBy}`. The parent `claim-request` records each decision in a multi-instance service task, **Record decision**. That task has a compensation handler, **Revert decision**, which is itself multi-instance.
+  - Cancelling the request triggers an interrupting message event subprocess. It broadcasts compensation to the process scope.
+  - An **Approve request outcome** user task sits after recording, so there is a real window in which a cancellation reverts decisions.
+- **Why:** These are 8.10 compensation rules:
+  - "Compensation handlers of child processes are not invoked. The triggering of the compensation stops at the call activity."
+  - "The process instance invokes the compensation handler only if all instances of the multi-instance activity are completed."
+  - "The compensation handler for a multi-instance activity is invoked only once, rather than for each item in the input collection."
+
+  Recording in the child would leave decisions out of compensation's reach.
+- **Consequence:** A cancellation during triage or verification has nothing to revert. The children are terminated and the claims are marked cancelled. Both cases have a CPT test.
+
+## DEC-4 DMN failures are incidents, not BPMN errors
+- **Decision:** Every DMN ends with a catch-all row returning `INCONCLUSIVE`, which sends the claim to admin review. An unknown claim type maps to the GENERIC decision at triage. A technical evaluation failure is an incident in Operate.
+- **Why:** A business rule task that calls a DMN can't throw a BPMN error. Rev 2's `RULES_ERROR` boundary event could never have fired.
+
+## DEC-5 Act-as instead of authentication (MVP)
+- **Decision:** The UI has an "acting as" switcher. Each request carries an `X-User` header, and the backend looks up the role in `app_user`. Admin-only endpoints return 403 for handlers. The backend talks to Camunda with one service client.
+- **Production:** Spring Security with OIDC/SSO. Roles come from token claims. The `X-User` filter is replaced by the authenticated principal, and nothing else changes.
+- **Risk accepted:** anyone can act as anyone. This is fine for a local demo only.
+
+## DEC-6 Notifications by polling (MVP); SSE design kept for production
+- **MVP:** Workers write `notification` rows, which are idempotent on `(recipient, type, task_key)`. The UI polls `GET /api/notifications?afterId=<last>` and the task lists every 5 seconds. Email goes through the `EmailSender` interface, implemented by `LoggingEmailSender`.
+- **Production design (SSE):**
+  - The **database stays the source of truth.** After a `notification` row commits, a `NotificationCreated` event is published.
+  - `NotificationStreamRegistry` maps each username to that user's `SseEmitter`s, one per tab. `GET /api/notifications/stream` registers an emitter and sends a heartbeat every 25 seconds.
+  - Each event is sent as `event: notification`, `id: <notification.id>`, with a JSON payload.
+  - **Reconnect:** the browser sends `Last-Event-ID` automatically, and the server replays unread rows with a higher id. Nothing is lost if the connection drops.
+  - **Auth:** `EventSource` can't set headers, so this needs session-cookie auth, with CSRF for changes. It therefore depends on DEC-5's production auth.
+  - **Scaling out:** the registry is in memory per instance. With several instances, fan out through Postgres `LISTEN/NOTIFY` or Redis pub/sub.
+- **Why polling now:** it is simpler, it works with the `X-User` header, and a 5-second delay is fine in a demo.
+
+## DEC-7 Visibility: admins see all tasks (MVP)
+- **Decision:** "My tasks" lists the current user's tasks. "All tasks" (admins only) lists every open task, including unassigned group tasks.
+- **Production:** an `app_user.manager_username` tree. "Team tasks" would show tasks assigned to an admin's direct and indirect reports (recursive CTE), filtered through Camunda's assignee search.
+
+## DEC-8 Intake: single transaction, no outbox (MVP)
+- **Decision:** `RequestIntakeService.ingest` saves the request and claims and starts the process in one transaction. If the process start fails, everything rolls back and the API returns 503, so the sender or uploader retries.
+- **Production:** an outbox. Save first; a scheduler starts the processes for requests with `process_instance_key IS NULL`. This copes with Camunda being briefly unreachable without the client having to retry.
+
+## DEC-9 Email simulated (MVP)
+- **Decision:** `POST /api/dev/simulated-email` exists only in the `demo` profile and builds the same `IncomingRequest` that a mailbox adapter would.
+- **Production:** a Spring Integration Mail IMAP adapter calling `ingest`, and an SMTP `EmailSender`. The BPMN doesn't change.
+
+## DEC-10 BPMN layout done by hand in Desktop Modeler
+- **Decision:**
+  - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.
+  - The user lays out the lanes once in Camunda Desktop Modeler.
+  - After that, change mode edits the XML **including the diagram data (DI)**, placing new shapes next to their neighbours.
+  - `lint.mjs` checks that every element has DI and that DI points only at real elements.
+- **Why:** `bpmn-auto-layout` can't lay out pools or lanes. Writing our own layout engine isn't worth it for a 1.5-day MVP.
