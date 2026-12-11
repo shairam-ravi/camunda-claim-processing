@@ -1,0 +1,12 @@
+{
+  "name": "bpmn-modeler-lint",
+  "private": true,
+  "type": "module",
+  "description": "Lint for Camunda 8 BPMN files (bpmnlint + camunda-compat + project rules)",
+  "dependencies": {
+    "bpmn-moddle": "^10.4.0",
+    "bpmnlint": "^12.2.0",
+    "bpmnlint-plugin-camunda-compat": "^2.63.2",
+    "zeebe-bpmn-moddle": "^2.1.0"
+  }
+}

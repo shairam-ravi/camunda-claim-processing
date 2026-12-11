@@ -1,0 +1,8 @@
+node_modules/
+target/
+dist/
+.idea/
+*.iml
+.vscode/
+playwright-report/
+test-results/
