@@ -130,6 +130,7 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 | `notifications` | Database storage; `GET /api/notifications?afterId=` for polling; `EmailSender` → `LoggingEmailSender` |
 | `tasks` | Facade over Camunda's user-task search, assign and complete. My tasks; **All tasks** (admins only); triage completion with validation; `POST /api/requests/{id}/cancel` publishes the cancel message |
 | `actas` | `X-User` header → `CurrentUser`, looked up in `app_user` for the role; 403 on admin-only endpoints |
+| Read endpoints for the pages (step 8) | `GET /api/requests` (recent requests with status, for the Requests page and its cancel button); `GET /api/users` (active handlers and admins, for the triage form's assignee picker, R-3.1) |
 
 ## Frontend (React, Vite, TypeScript)
 - A user switcher in the header ("acting as…", stored in localStorage, sent as `X-User`).
@@ -178,6 +179,8 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 
 **Plan change (2026-12-12, approved by the user after step 5):** step 5 is extended with the `request_event` table (Flyway V2) and `RequestStatusService`, so that O-1 also covers request status changes. Rejected requests cancel their claims (R-3.2 clarification). No BPMN change. See DEC-13 and DEC-14.
 
+**Plan change (2026-12-12, approved by the user after step 7):** step 8 adds two read endpoints the pages need, `GET /api/requests` and `GET /api/users`. Adding claims by hand in triage (R-1.2) is deferred. Assignment audit (O-1) stays open; see DEC-16.
+
 ### Cut line
 If we're behind schedule at the **end of D1**, drop scope in this order until we're back on track:
 1. The Playwright smoke test. The CPT and unit tests still cover the behaviour.
@@ -216,6 +219,7 @@ Each item dropped gets a one-line note under "Deferred (production)".
 - **Playwright-first e2e:** a single smoke test at the end; component and CPT tests already drive the design.
 - **Real IMAP intake and SMTP:** the simulated-email endpoint and the logging sender use the same interfaces the real adapters will plug into.
 - **Attribute JSON-Schema validation per claim type:** free-form attributes keep claims generic for the demo.
+- **Adding claims by hand in triage (R-1.2):** an unparseable or empty request still reaches triage, flagged for review, with the original file kept; the admin can reject it (no routes). Hand entry needs a claim form and validation for little demo value.
 - **Admin "reopen claim":** cancelling with compensation already shows how a recorded decision is undone.
 
 ## Rollback (MVP)

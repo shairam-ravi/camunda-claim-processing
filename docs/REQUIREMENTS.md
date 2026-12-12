@@ -24,6 +24,7 @@ Scope is the **1.5-day MVP** in `docs/PLAN.md`. Items marked **[Deferred]** are 
   - In the MVP, files are **CSV only**. XLSX is **[Deferred]**.
 - **R-1.1** Claims are generic. Core fields are claim number, type, claimant name and reference, amount, currency, incident date and description. Type-specific fields go into a **free-form** `attributes` map. Validating attributes against a schema per type is **[Deferred]**.
 - **R-1.2** A request that can't be parsed, or has zero claims, is still accepted and goes to triage, where the admin can add claims by hand or reject the request.
+  - *Clarification (2026-12-12):* adding claims by hand is **[Deferred]**. In the MVP the admin rejects such a request by completing triage with no routes (R-3.2); the original file stays in `request_document`.
 - **R-1.3** A duplicate email (same Message-ID) is ignored. A duplicate claim (same claim number and claimant reference) is flagged in triage and not rejected automatically.
 - **R-1.4** Saving a request and starting its process happen together. If the process can't be started, nothing is saved and the caller gets an error to retry. An automatic outbox retry is **[Deferred]**.
 
