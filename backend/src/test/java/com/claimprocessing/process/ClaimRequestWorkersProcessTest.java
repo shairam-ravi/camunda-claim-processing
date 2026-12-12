@@ -37,8 +37,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * The real step-5 workers (record-decision, revert-decision, finalize-request,
  * mark-request-*) driven by the real claim-request BPMN against Postgres. The verification child
- * and the step-6 notification workers are mocked. Path coverage with mocked workers is in
- * {@link ClaimRequestProcessTest}.
+ * is mocked. The notification job types have CPT mocks as well as the real step-6 workers; either
+ * may complete a job, and notifications are not asserted here (see {@link NotificationsProcessTest}).
+ * Path coverage with mocked workers is in {@link ClaimRequestProcessTest}.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)

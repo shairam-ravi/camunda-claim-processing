@@ -106,6 +106,26 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 - **Test fixtures** set status with plain SQL, so the audit assertions see only the rows written by the code under test.
 - **Production:** the same table. Add a request-history view in the UI and keep the table if the audit has to be exported.
 
+## DEC-15 Notification details (step 6)
+- **Storage and email** (`notifications.NotificationService`):
+  - The `notification` row is the idempotency marker: `insert … on conflict on constraint notification_uk do nothing` on `(recipient, type, task_key)` (O-2).
+  - The email goes out only when the row is new, so a retried job never emails twice. No transaction spans the call, so the row is committed before the email is sent.
+  - An email failure is logged and swallowed. A user missing from `app_user` (or inactive) gets the in-app row without an email.
+  - Candidate group `claims-admins` means every active `ADMIN` in `app_user`. It's the only group in the BPMN; any other group has no members and logs a warning.
+- **`task-notify` (R-4):**
+  - `creating` notifies each member of the task's candidate groups (`TASK_CREATED`). `assigning` notifies the new assignee (`TASK_ASSIGNED`); unassigning notifies nobody.
+  - An assignee set at creation is left to `assigning`: Camunda fires it on creation too, so the assignee is told once. `NotificationsProcessTest.assignedTaskNotifiesAssigneeOnce` checks this against the real engine.
+  - `task_key` is the user task key, taken from the listener job.
+- **SLA workers (R-7, R-7.1):**
+  - The breached task is looked up with Camunda's user-task search (`ActiveUserTasks`: open task in the job's process instance; each instance has at most one). Its assignee is the **current** one: on "Review claim manually" that's the admin, not the `assignee` variable, and a reassigned task notifies its new holder. Its key is the `task_key`, so each breach notifies each person once.
+  - If no open task is found, the `assignee` variable and the job key are used, with a warning. A search failure throws, so the job is retried and then becomes an incident.
+  - Recipients are de-duplicated: an admin who is also the assignee gets one notice.
+  - `notify-sla-breach` also sets `claim.sla_breached` (R-7: "flagged as breached"). The outcome-approval SLA has no claim, so it refers to the request and flags nothing.
+- **`ref`** is the claim id for claim tasks, otherwise the request reference.
+- **Polling:** `GET /api/notifications?afterId=` returns the `X-User`'s rows with a higher id, oldest first, at most 100 per call. Step 7's act-as filter replaces the raw header.
+- **Known limit:** reassigning a task A → B → A doesn't notify A the second time, because `(A, TASK_ASSIGNED, task)` already exists. A already saw that task once; accepted for the MVP. Production: key assignment notices by the listener job key instead.
+- **Not in step 6:** marking notifications read (`read_at` stays null until the bell UI needs it), and auditing assignment changes under O-1 (it belongs with the tasks facade in step 7).
+
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**
   - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.
