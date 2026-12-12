@@ -51,9 +51,10 @@ test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> c
   // Verify as the handler (R-5.2).
   await actAs(page, 'handler1');
   await openMyTask(page, ref, 'Verify claim');
+  await page.getByRole('radio', { name: /^Approve/ }).check();
   await page.getByLabel('Reason').fill('Receipt checked, amount matches.');
-  await page.getByRole('button', { name: 'Approve claim' }).click();
-  await expect(page.getByText(`Claim ${claimNumber} approved.`)).toBeVisible();
+  await page.getByRole('button', { name: 'Submit approval' }).click();
+  await expect(page.getByText(`Approval submitted for ${claimNumber}.`)).toBeVisible(); // toast, back on My tasks
 
   // The admin who triaged approves the outcome (R-5.3).
   await actAs(page, 'admin1');

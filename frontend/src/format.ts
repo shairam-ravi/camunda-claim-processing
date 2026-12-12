@@ -49,3 +49,15 @@ export function sumByCurrency(items: { amount: number; currency: string }[]): st
   for (const { amount, currency } of items) totals.set(currency, (totals.get(currency) ?? 0) + Number(amount));
   return [...totals].map(([currency, total]) => formatAmount(total, currency)).join(' · ');
 }
+
+/** A calendar date ("2026-12-09") or timestamp as "9 Dec 2026". */
+export function formatDate(date: string): string {
+  const d = new Date(date.length === 10 ? `${date}T00:00:00` : date);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Whole days from a calendar date ("2026-12-09") to the day of a later timestamp. */
+export function daysBetween(fromDate: string, toIso: string): number {
+  const from = new Date(`${fromDate}T00:00:00`);
+  return Math.round((startOfDay(new Date(toIso)) - from.getTime()) / DAY_MS);
+}

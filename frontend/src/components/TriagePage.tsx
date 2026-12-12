@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { api, ApiError, type RouteInput, type TaskDetail, type User } from '../api';
+import { api, type RouteInput, type TaskDetail, type User } from '../api';
 import { relativeDay, timeOfDay } from '../format';
 import { useLive } from '../live';
 import { breachForTask } from '../sla';
-import { parseClaimError } from '../triage';
+import { completionProblem } from '../taskErrors';
 import { messageOf } from '../usePolling';
 import { displayName, withDisplayNames } from '../users';
 import { ReassignControl } from './ReassignControl';
@@ -52,17 +52,11 @@ export function TriagePage({ detail, me, users, busy, onClaim, onReassign }: {
       void reloadMyTasks();
       window.location.hash = '#/tasks';
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        setConflict(withDisplayNames(e.message, users));
-      } else if (e instanceof ApiError && e.status === 404) {
-        setConflict('This task is no longer open. Someone may have completed it a moment ago.');
-      } else if (e instanceof ApiError && e.status === 400 && parseClaimError(e.message)) {
-        const { claimId, text } = parseClaimError(e.message)!;
-        if (claims.some((c) => c.id === claimId)) setRowErrors({ [claimId]: withDisplayNames(text, users) });
-        else setFormError(withDisplayNames(e.message, users));
-      } else {
-        setFormError(withDisplayNames(messageOf(e), users));
-      }
+      const problem = completionProblem(e, users);
+      if (problem.kind === 'conflict') setConflict(problem.text);
+      else if (problem.kind === 'row' && claims.some((c) => c.id === problem.claimId)) {
+        setRowErrors({ [problem.claimId]: problem.text });
+      } else setFormError(problem.kind === 'row' ? withDisplayNames(messageOf(e), users) : problem.text);
     } finally {
       setSubmitting(false);
     }

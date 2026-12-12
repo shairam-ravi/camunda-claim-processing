@@ -208,6 +208,12 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - A 404 when completing means someone else completed the task meanwhile, because the facade only lists open tasks. It gets the same "Back to my tasks" banner as a 409. Usernames in backend messages are shown as display names.
     - Reassigning asks for confirmation on every task page, not only triage, because the control is shared.
     - "Task n of N · Next" in the breadcrumb follows the My tasks order (unclaimed first, then your own; each breached first, then oldest). It's left out when the task isn't in your My tasks list, for example another admin's task.
+  - **Verify and review (slice 6):**
+    - The title is the claim's description, or the claimant's name when there's no description.
+    - "N days before the request" uses `receivedAt` from `GET /api/requests`, and is left out when the request isn't among the latest 100.
+    - In the Request panel, other claims show their assignee, "Rules" for an Auto route, or "Not routed" for a cancelled claim, plus an SLA badge from `slaBreached`. Decisions aren't shown, because none is stored before every verification has finished.
+    - The SLA banner gives the breach time only when the viewer has the matching SLA_BREACH notification.
+    - After submitting, a toast says "Approval submitted for CN-…" (or "Rejection"), and the page returns to My tasks.
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.

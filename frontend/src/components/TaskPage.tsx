@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, TASK, type ClaimView, type TaskDetail, type User } from '../api';
 import { messageOf } from '../usePolling';
 import { displayName } from '../users';
-import { DecisionForm } from './DecisionForm';
+import { DecisionPage } from './DecisionPage';
 import { ReassignControl } from './ReassignControl';
 import { TriagePage } from './TriagePage';
 import { ErrorBanner, Skeleton, useToast } from './ui';
@@ -94,6 +94,10 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     return <TriagePage detail={detail} me={me} users={users} busy={busy} onClaim={claimIt} onReassign={reassign} />;
   }
 
+  if ((task.elementId === TASK.VERIFY || task.elementId === TASK.REVIEW) && claim) {
+    return <DecisionPage detail={detail} claim={claim} me={me} users={users} busy={busy} onReassign={reassign} />;
+  }
+
   if (done) {
     return (
       <section>
@@ -127,16 +131,6 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
 
       {!mine && <p className="note">Only the assignee can complete this task.</p>}
 
-      {(task.elementId === TASK.VERIFY || task.elementId === TASK.REVIEW) && claim && (
-        <>
-          <ClaimCard claim={claim} />
-          {mine && (
-            <DecisionForm busy={busy}
-              onSubmit={(decision, reason) => complete({ decision, reason }, `Claim ${claim.claimNumber} ${decision.toLowerCase()}.`)} />
-          )}
-        </>
-      )}
-
       {task.elementId === TASK.APPROVE_OUTCOME && (
         <>
           <ClaimTable claims={claims} users={users} />
@@ -151,21 +145,6 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
 
       {task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} users={users} />}
     </section>
-  );
-}
-
-function ClaimCard({ claim }: { claim: ClaimView }) {
-  return (
-    <dl className="claim">
-      <dt>Claim</dt><dd>{claim.claimNumber} ({claim.claimType})</dd>
-      <dt>Claimant</dt><dd>{claim.claimantName}{claim.claimantRef && ` · ${claim.claimantRef}`}</dd>
-      <dt>Amount</dt><dd>{claim.amount} {claim.currency}</dd>
-      {claim.incidentDate && <><dt>Incident</dt><dd>{claim.incidentDate}</dd></>}
-      {claim.description && <><dt>Description</dt><dd>{claim.description}</dd></>}
-      {claim.duplicateOf !== null && <><dt>Flag</dt><dd className="flag">possible duplicate of claim {claim.duplicateOf}</dd></>}
-      {claim.slaBreached && <><dt>SLA</dt><dd className="flag">breached</dd></>}
-      {claim.decision && <><dt>Rules said</dt><dd>{claim.decision}{claim.decisionReason && `: ${claim.decisionReason}`}</dd></>}
-    </dl>
   );
 }
 
