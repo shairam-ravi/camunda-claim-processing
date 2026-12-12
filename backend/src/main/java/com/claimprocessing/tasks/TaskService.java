@@ -34,6 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskService {
 
   private static final Set<String> DECISIONS = Set.of("APPROVED", "REJECTED");
+
+  /** Admin steps: triage (R-3), manual review (R-5.1) and approving the outcome (R-5.3). */
+  static final Set<String> ADMIN_STEPS = Set.of(EngineTask.TRIAGE, EngineTask.REVIEW, EngineTask.APPROVE_OUTCOME);
   private static final int MAX_REASON = 1000;
   private static final Set<RequestStatus> CLOSED =
       EnumSet.of(RequestStatus.COMPLETED, RequestStatus.REJECTED, RequestStatus.CANCELLED);
@@ -97,7 +100,7 @@ public class TaskService {
     if (!(user.isAdmin() && task.hasCandidateGroup(NotificationService.ADMIN_GROUP))) {
       throw new ForbiddenException(user.username() + " cannot claim task " + key);
     }
-    changeAssignee(task, user.username(), false);
+    changeAssignee(user, task, user.username(), false);
   }
 
   /** R-3: an admin hands the task to another active handler or admin. */
@@ -105,21 +108,26 @@ public class TaskService {
   public void assign(CurrentUser user, long key, String assignee) {
     user.requireAdmin();
     String target = assignee == null ? "" : assignee.trim();
-    if (!users.isAssignable(target)) {
-      throw new InvalidTaskInputException("'" + target + "' is not an active handler or admin");
-    }
+    CurrentUser targetUser = users.find(target)
+        .orElseThrow(() -> new InvalidTaskInputException("'" + target + "' is not an active handler or admin"));
     EngineTask task = openTask(key);
+    if (ADMIN_STEPS.contains(task.elementId()) && !targetUser.isAdmin()) {
+      throw new InvalidTaskInputException(task.name() + " can only be assigned to an admin");
+    }
     if (task.isAssignedTo(target)) {
       return;
     }
-    changeAssignee(task, target, true);
+    changeAssignee(user, task, target, true);
   }
 
-  /** The one place a task's assignee changes. The claim's assignee follows its verification task. */
-  private void changeAssignee(EngineTask task, String assignee, boolean allowOverride) {
+  /**
+   * The one place a task's assignee changes. The claim's assignee follows its verification task,
+   * and the admin who made the change becomes the one told about an SLA breach (R-7).
+   */
+  private void changeAssignee(CurrentUser by, EngineTask task, String assignee, boolean allowOverride) {
     if (EngineTask.VERIFY.equals(task.elementId()) && task.claimId() != null) {
       claims.findById(Long.parseLong(task.claimId())).ifPresent(c -> {
-        c.reassign(assignee);
+        c.reassign(assignee, by.username());
         claims.flush();
       });
     }
@@ -133,6 +141,9 @@ public class TaskService {
     if (!task.isAssignedTo(user.username())) {
       throw new TaskConflictException("Task " + key + " is not assigned to " + user.username()
           + "; claim it first");
+    }
+    if (ADMIN_STEPS.contains(task.elementId())) {
+      user.requireAdmin(); // also guards tasks assigned to a handler before this rule existed
     }
     CompleteTask body = form == null ? new CompleteTask(null, null, null) : form;
     switch (task.elementId()) {

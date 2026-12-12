@@ -170,6 +170,48 @@ class TaskServiceTest {
   }
 
   @Test
+  @DisplayName("R-7: the admin who reassigns a verification task becomes the claim's assigner, for SLA notices")
+  void reassigningAdminBecomesAssigner() {
+    tasks.assign(ADMIN2, 2, "handler2");
+
+    assertThat(claims.findById(claimId).orElseThrow().getAssignedBy()).isEqualTo("admin2");
+  }
+
+  @Test
+  @DisplayName("R-3, R-5.1, R-5.3: admin steps (triage, review, approve outcome) can only be assigned to admins")
+  void adminStepsOnlyToAdmins() {
+    var reviewTask = task(5, EngineTask.REVIEW, "admin1", List.of(), String.valueOf(claimId));
+    when(engine.openTask(5)).thenReturn(Optional.of(reviewTask));
+
+    for (long key : List.of(1L, 4L, 5L)) {
+      assertThatThrownBy(() -> tasks.assign(ADMIN, key, "handler1"))
+          .as("task %d", key).isInstanceOf(InvalidTaskInputException.class).hasMessageContaining("admin");
+    }
+    tasks.assign(ADMIN, 4, "admin2");
+    verify(engine).assign(4, "admin2", true);
+    verify(engine, never()).assign(anyLong(), org.mockito.ArgumentMatchers.eq("handler1"), anyBoolean());
+  }
+
+  @Test
+  @DisplayName("R-3, R-5.1, R-5.3: a handler holding an admin step can't complete it")
+  void handlerCannotCompleteAdminSteps() {
+    var heldTriage = task(6, EngineTask.TRIAGE, "handler1", List.of("claims-admins"), null);
+    var heldReview = task(7, EngineTask.REVIEW, "handler1", List.of(), String.valueOf(claimId));
+    var heldOutcome = task(8, EngineTask.APPROVE_OUTCOME, "handler1", List.of(), null);
+    for (var t : List.of(heldTriage, heldReview, heldOutcome)) {
+      when(engine.openTask(t.key())).thenReturn(Optional.of(t));
+    }
+
+    assertThatThrownBy(() -> tasks.complete(HANDLER, 6, new CompleteTask(List.of(), null, null)))
+        .isInstanceOf(ForbiddenException.class);
+    assertThatThrownBy(() -> tasks.complete(HANDLER, 7, new CompleteTask(null, "APPROVED", "ok")))
+        .isInstanceOf(ForbiddenException.class);
+    assertThatThrownBy(() -> tasks.complete(HANDLER, 8, null)).isInstanceOf(ForbiddenException.class);
+    verify(triage, never()).complete(any(), any(), any());
+    verify(engine, never()).complete(anyLong(), anyMap());
+  }
+
+  @Test
   @DisplayName("R-3, R-6: only admins reassign")
   void handlerCannotReassign() {
     assertThatThrownBy(() -> tasks.assign(HANDLER, 2, "handler2")).isInstanceOf(ForbiddenException.class);

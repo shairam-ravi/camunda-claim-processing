@@ -14,10 +14,10 @@ const { TaskPage } = await import('./TaskPage');
 const admin: User = { username: 'admin1', displayName: 'Avery Admin', role: 'ADMIN' };
 const users: User[] = [admin, { username: 'handler1', displayName: 'Casey Handler', role: 'HANDLER' }];
 
-const detail = (assignee: string | null): TaskDetail => ({
+const detail = (assignee: string | null, elementId = 'Task_triageClaims', claimId: string | null = null): TaskDetail => ({
   task: {
-    key: 7, elementId: 'Task_triageClaims', name: 'Triage claims', assignee, candidateGroups: ['claims-admins'],
-    processInstanceKey: 1, createdAt: null, requestId: 'REQ-1', claimId: null,
+    key: 7, elementId, name: elementId === 'Task_verifyClaim' ? 'Verify claim' : 'Triage claims', assignee, candidateGroups: ['claims-admins'],
+    processInstanceKey: 1, createdAt: null, requestId: 'REQ-1', claimId,
   },
   request: {
     referenceNo: 'REQ-1', channel: 'UPLOAD', sender: 'admin1', subject: null, status: 'TRIAGE', needsReview: false,
@@ -51,11 +51,22 @@ describe('TaskPage (R-3, R-6)', () => {
     expect(api.task).toHaveBeenCalledTimes(4);
   });
 
+  it('R-3, R-5.3: an admin step can only be reassigned to admins', async () => {
+    vi.mocked(api.task).mockResolvedValue(detail('admin1'));
+    const admin2: User = { username: 'admin2', displayName: 'Blake Admin', role: 'ADMIN' };
+
+    render(<TaskPage taskKey={7} me={admin} users={[...users, admin2]} settleDelayMs={1} />);
+
+    const options = Array.from((await screen.findByLabelText('Reassign to')).querySelectorAll('option'))
+      .map((o) => o.textContent);
+    expect(options).toEqual(['Reassign to…', 'Blake Admin']);
+  });
+
   it('R-3.1: after reassigning, waits for the new assignee before showing it', async () => {
     vi.mocked(api.task)
-      .mockResolvedValueOnce(detail('admin1'))
-      .mockResolvedValueOnce(detail('admin1'))
-      .mockResolvedValue(detail('handler1'));
+      .mockResolvedValueOnce(detail('admin1', 'Task_verifyClaim', '1'))
+      .mockResolvedValueOnce(detail('admin1', 'Task_verifyClaim', '1'))
+      .mockResolvedValue(detail('handler1', 'Task_verifyClaim', '1'));
     vi.mocked(api.assignTask).mockResolvedValue(undefined);
 
     render(<TaskPage taskKey={7} me={admin} users={users} settleDelayMs={1} />);

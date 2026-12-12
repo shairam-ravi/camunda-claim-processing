@@ -123,6 +123,23 @@ class NotificationWorkersTest {
   }
 
   @Test
+  @DisplayName("R-7: after a reassignment, the admin who reassigned is told, not the one who triaged")
+  void slaBreachNotifiesReassigningAdmin() {
+    when(activeTasks.find(PROCESS_INSTANCE)).thenReturn(Optional.of(new ActiveTask(81L, "Task_verifyClaim", "handler2")));
+    var claim = new com.claimprocessing.claims.Claim(1L, "CN-1", "GENERIC", "Ann", null, java.math.BigDecimal.ONE,
+        "EUR", null, null, java.util.Map.of());
+    claim.route("MANUAL", "handler1", "admin1");
+    claim.reassign("handler2", "admin2");
+    when(claims.findById(42L)).thenReturn(Optional.of(claim));
+
+    sla.slaBreached(serviceJob("Task_notifyVerificationSla"), "REQ-1", "42", "handler1", "admin1");
+
+    verify(notifications).notify(eq("handler2"), eq(SLA_BREACH), eq("42"), eq(81L), anyString());
+    verify(notifications).notify(eq("admin2"), eq(SLA_BREACH), eq("42"), eq(81L), anyString());
+    verify(notifications, never()).notify(eq("admin1"), anyString(), anyString(), anyLong(), anyString());
+  }
+
+  @Test
   @DisplayName("R-7: when the admin is also the assignee, they are notified once")
   void slaBreachNotifiesAdminAssigneeOnce() {
     when(activeTasks.find(PROCESS_INSTANCE)).thenReturn(Optional.of(new ActiveTask(82L, "Task_reviewClaim", "admin1")));

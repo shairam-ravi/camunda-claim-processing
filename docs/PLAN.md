@@ -221,6 +221,7 @@ Each item dropped gets a one-line note under "Deferred (production)".
 - **Attribute JSON-Schema validation per claim type:** free-form attributes keep claims generic for the demo.
 - **Adding claims by hand in triage (R-1.2):** an unparseable or empty request still reaches triage, flagged for review, with the original file kept; the admin can reject it (no routes). Hand entry needs a claim form and validation for little demo value.
 - **Admin "reopen claim":** cancelling with compensation already shows how a recorded decision is undone.
+- **Known limits from the code review (DEC-19):** task lists read at most 200 open tasks; two copies of one email at the same moment can give the second a 500; a lost Camunda answer when completing triage rolls back the saved routes while the process continues. Each has its production fix in DEC-19.
 
 ## Rollback (MVP)
 - **Code:** one commit per slice on `feat/claim-processing`; undo with `git revert`.

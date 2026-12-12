@@ -1,5 +1,6 @@
 package com.claimprocessing.workers;
 
+import com.claimprocessing.claims.Claim;
 import com.claimprocessing.claims.ClaimRepository;
 import com.claimprocessing.notifications.NotificationService;
 import com.claimprocessing.workers.ActiveUserTasks.ActiveTask;
@@ -49,15 +50,21 @@ public class SlaNotificationWorker {
     String label = TaskLabels.of(task.map(ActiveTask::elementId).orElse(job.getElementId()));
     String current = task.map(ActiveTask::assignee).filter(a -> !a.isBlank()).orElse(assignee);
 
+    Long claim = claimId == null || String.valueOf(claimId).isBlank() ? null : Long.parseLong(String.valueOf(claimId));
+    // The claim records the admin who made the current assignment, a reassigning admin included;
+    // the assignedBy variable only knows the triaging admin.
+    String assigner = claim == null ? assignedBy
+        : claims.findById(claim).map(Claim::getAssignedBy).filter(a -> !a.isBlank()).orElse(assignedBy);
+
     Set<String> recipients = new LinkedHashSet<>();
     addIfPresent(recipients, current);
-    addIfPresent(recipients, assignedBy);
+    addIfPresent(recipients, assigner);
     String ref = TaskLabels.ref(requestId, claimId, job.getProcessInstanceKey());
     String message = "SLA breached: " + label + " for " + TaskLabels.about(requestId, claimId);
     recipients.forEach(r -> notifications.notify(r, NotificationService.SLA_BREACH, ref, taskKey, message));
 
-    if (claimId != null && !String.valueOf(claimId).isBlank()) {
-      claims.markSlaBreached(Long.parseLong(String.valueOf(claimId)));
+    if (claim != null) {
+      claims.markSlaBreached(claim);
     }
   }
 

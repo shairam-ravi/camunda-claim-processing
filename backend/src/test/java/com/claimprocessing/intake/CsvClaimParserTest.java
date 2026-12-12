@@ -99,6 +99,30 @@ class CsvClaimParserTest {
   }
 
   @Test
+  @DisplayName("R-1.2: values that don't fit their column are row errors, not a failed upload")
+  void oversizedValuesAreRowErrors() {
+    String longType = "T".repeat(33);
+    var result = parser.parse(csv(
+        "claim_number,claim_type,claimant_name,claimant_ref,amount,currency\n"
+            + "N".repeat(65) + ",GENERIC,Ann,,1,EUR\n"
+            + "CN-2," + longType + ",Bo,,1,EUR\n"
+            + "CN-3,GENERIC," + "x".repeat(257) + ",,1,EUR\n"
+            + "CN-4,GENERIC,Cy," + "r".repeat(129) + ",1,EUR\n"
+            + "CN-5,GENERIC,Di,,1000000000000,EUR\n"
+            + "CN-6,GENERIC,Ed,,1.005,EUR\n"
+            + "CN-7,GENERIC,Fay,,999999999999.99,EUR\n"));
+
+    assertThat(result.claims()).extracting(ParsedClaim::claimNumber).containsExactly("CN-7");
+    assertThat(result.errors()).containsExactly(
+        "Row 2: claim_number is longer than 64 characters",
+        "Row 3: claim_type is longer than 32 characters",
+        "Row 4: claimant_name is longer than 256 characters",
+        "Row 5: claimant_ref is longer than 128 characters",
+        "Row 6: amount is too large",
+        "Row 7: amount has more than 2 decimal places");
+  }
+
+  @Test
   @DisplayName("R-1.2: a header-only or empty file yields zero claims")
   void emptyFiles() {
     assertThat(parser.parse(csv("claim_number,claim_type,claimant_name,amount,currency\n")).claims()).isEmpty();

@@ -44,6 +44,14 @@ public class CsvClaimParser {
 
   private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z]{3}");
 
+  /** Column sizes in V1__init.sql: a longer value would fail the whole insert. */
+  static final Map<String, Integer> MAX_LENGTH =
+      Map.of(CLAIM_NUMBER, 64, CLAIM_TYPE, 32, CLAIMANT_NAME, 256, CLAIMANT_REF, 128);
+
+  /** amount is numeric(14,2): below 10^12, at most 2 decimals (Postgres would round, not reject). */
+  static final int AMOUNT_SCALE = 2;
+  static final BigDecimal AMOUNT_LIMIT = new BigDecimal("1000000000000");
+
   public ParseResult parse(byte[] content) {
     String text;
     try {
@@ -98,8 +106,8 @@ public class CsvClaimParser {
   }
 
   private ParsedClaim toClaim(CSVRecord row, Map<String, String> columns) {
-    String claimNumber = required(row, columns, CLAIM_NUMBER);
-    String claimantName = required(row, columns, CLAIMANT_NAME);
+    String claimNumber = fits(CLAIM_NUMBER, required(row, columns, CLAIM_NUMBER));
+    String claimantName = fits(CLAIMANT_NAME, required(row, columns, CLAIMANT_NAME));
 
     BigDecimal amount;
     try {
@@ -109,6 +117,12 @@ public class CsvClaimParser {
     }
     if (amount.signum() < 0) {
       throw new IllegalArgumentException("amount must not be negative");
+    }
+    if (amount.stripTrailingZeros().scale() > AMOUNT_SCALE) {
+      throw new IllegalArgumentException("amount has more than " + AMOUNT_SCALE + " decimal places");
+    }
+    if (amount.compareTo(AMOUNT_LIMIT) >= 0) {
+      throw new IllegalArgumentException("amount is too large");
     }
 
     String currency = required(row, columns, CURRENCY).toUpperCase(Locale.ROOT);
@@ -126,7 +140,8 @@ public class CsvClaimParser {
       }
     }
 
-    String type = optional(row, columns, CLAIM_TYPE);
+    String type = fits(CLAIM_TYPE, optional(row, columns, CLAIM_TYPE));
+    String claimantRef = fits(CLAIMANT_REF, optional(row, columns, CLAIMANT_REF));
     var attributes = new LinkedHashMap<String, String>();
     for (var column : columns.entrySet()) {
       if (!CORE.contains(column.getKey())) {
@@ -141,12 +156,21 @@ public class CsvClaimParser {
         claimNumber,
         type == null ? DEFAULT_TYPE : type.toUpperCase(Locale.ROOT),
         claimantName,
-        optional(row, columns, CLAIMANT_REF),
+        claimantRef,
         amount,
         currency,
         incidentDate,
         optional(row, columns, DESCRIPTION),
         Map.copyOf(attributes));
+  }
+
+  /** A value longer than its column is a row error, not a database failure (R-1.2). */
+  private static String fits(String name, String value) {
+    Integer max = MAX_LENGTH.get(name);
+    if (value != null && max != null && value.length() > max) {
+      throw new IllegalArgumentException(name + " is longer than " + max + " characters");
+    }
+    return value;
   }
 
   private static String required(CSVRecord row, Map<String, String> columns, String name) {

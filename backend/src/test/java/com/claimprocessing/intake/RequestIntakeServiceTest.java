@@ -196,6 +196,44 @@ class RequestIntakeServiceTest {
   }
 
   @Test
+  @DisplayName("R-1.3: the same claim twice in one file is flagged on its second row")
+  void duplicateWithinOneRequestFlagged() {
+    var result = intake.ingest(upload("""
+        claim_number,claim_type,claimant_name,claimant_ref,amount,currency
+        CN-1,GENERIC,Ann,CUST-1,10,EUR
+        CN-1,GENERIC,Ann,CUST-1,10,EUR
+        CN-2,GENERIC,Bo,,20,EUR
+        CN-2,GENERIC,Bo,,20,EUR
+        CN-3,GENERIC,Cy,CUST-3,30,EUR
+        """));
+
+    var saved = requests.findByReferenceNo(result.referenceNo()).orElseThrow();
+    var list = claims.findByRequestIdOrderById(saved.getId());
+    assertThat(list).extracting(c -> c.getDuplicateOf())
+        .containsExactly(null, list.get(0).getId(), null, list.get(2).getId(), null);
+    assertThat(result.duplicateClaims()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("R-1.2: over-long email headers and file names are stored shortened, not a failed intake")
+  void overlongHeadersAreShortened() {
+    String messageId = "<" + "m".repeat(600) + "@example.com>";
+    var incoming = IncomingRequest.email("s".repeat(300) + "@example.com", "S".repeat(600), messageId, "body",
+        List.of(doc("f".repeat(600) + ".csv", THREE_CLAIMS)));
+
+    var result = intake.ingest(incoming);
+
+    var saved = requests.findByReferenceNo(result.referenceNo()).orElseThrow();
+    assertThat(saved.getSender()).hasSize(256);
+    assertThat(saved.getSubject()).hasSize(512);
+    assertThat(result.claimCount()).isEqualTo(3);
+    assertThat(jdbc.queryForList("select length(filename) from request_document where request_id = ?",
+        Integer.class, saved.getId())).allMatch(n -> n <= 512);
+    // A Message-ID too long to store is kept as its hash, so duplicates are still recognised.
+    assertThat(intake.ingest(incoming).duplicate()).isTrue();
+  }
+
+  @Test
   @DisplayName("R-1.4 / DEC-8: if the process cannot start, nothing is saved and the caller gets an error")
   void processStartFailureRollsBack() {
     when(processStarter.startClaimRequest(anyString(), anyMap()))

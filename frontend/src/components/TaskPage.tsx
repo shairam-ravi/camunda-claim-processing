@@ -71,6 +71,8 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
   const { task, request, claims } = detail;
   const mine = task.assignee === me.username;
   const isAdmin = me.role === 'ADMIN';
+  // Triage, manual review and outcome approval are admin steps (R-3, R-5.1, R-5.3).
+  const adminStep = task.elementId !== TASK.VERIFY;
   const claim = task.claimId ? claims.find((c) => String(c.id) === task.claimId) : undefined;
 
   if (done) {
@@ -106,7 +108,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
           <>
             <select aria-label="Reassign to" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}>
               <option value="">Reassign to…</option>
-              {users.filter((u) => u.username !== task.assignee).map((u) => (
+              {users.filter((u) => u.username !== task.assignee && (!adminStep || u.role === 'ADMIN')).map((u) => (
                 <option key={u.username} value={u.username}>{u.displayName}</option>
               ))}
             </select>

@@ -14,11 +14,19 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** One generic claim inside a request (R-1.1). Business data stays here, never in Camunda (D-4). */
+/**
+ * One generic claim inside a request (R-1.1). Business data stays here, never in Camunda (D-4).
+ *
+ * <p>{@code @DynamicUpdate}: an update writes only the columns that changed. {@code sla_breached}
+ * is set by its own statement from the SLA worker, and a transaction that loaded the claim before
+ * that must not write the old value back (R-7).
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "claim")
 public class Claim {
 
@@ -163,9 +171,10 @@ public class Claim {
     this.status = ClaimStatus.ROUTED;
   }
 
-  /** R-3: an admin hands the claim's verification to someone else. */
-  public void reassign(String assignee) {
+  /** R-3: an admin hands the claim's verification to someone else, and is told of an SLA breach (R-7). */
+  public void reassign(String assignee, String reassignedBy) {
     this.assignee = assignee;
+    this.assignedBy = reassignedBy;
   }
 
   public Long getId() { return id; }
