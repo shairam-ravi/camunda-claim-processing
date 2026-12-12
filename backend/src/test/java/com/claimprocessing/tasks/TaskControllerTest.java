@@ -31,7 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** HTTP mapping of the tasks facade and request cancel: act-as, status codes (U-1, R-6, R-3, R-3.3). */
-@WebMvcTest(controllers = {TaskController.class, RequestCancelController.class})
+@WebMvcTest(controllers = {TaskController.class, RequestController.class})
 @Import(ActAsConfig.class)
 class TaskControllerTest {
 
@@ -40,6 +40,7 @@ class TaskControllerTest {
 
   @Autowired MockMvc mvc;
   @MockitoBean TaskService tasks;
+  @MockitoBean RequestQueries queries;
   @MockitoBean AppUsers users;
 
   @BeforeEach

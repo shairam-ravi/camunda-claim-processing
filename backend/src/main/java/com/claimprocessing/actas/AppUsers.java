@@ -28,6 +28,14 @@ public class AppUsers {
     return found.stream().findFirst();
   }
 
+  /** Active users for the act-as switcher and the assignee pickers (R-3.1): admins first, then by name. */
+  public List<CurrentUser> activeUsers() {
+    return jdbc.query(
+        "select username, display_name, role from app_user where active"
+            + " order by case role when 'ADMIN' then 0 else 1 end, username",
+        (rs, i) -> new CurrentUser(rs.getString(1), rs.getString(2), CurrentUser.Role.valueOf(rs.getString(3))));
+  }
+
   /** R-3.1: only active users with the handler or admin role can be assigned. */
   public boolean isAssignable(String username) {
     return find(username).isPresent();

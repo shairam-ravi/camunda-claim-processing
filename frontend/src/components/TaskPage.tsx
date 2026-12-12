@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react';
+import { api, TASK, type ClaimView, type RouteInput, type TaskDetail, type User } from '../api';
+import { messageOf } from '../usePolling';
+import { DecisionForm } from './DecisionForm';
+import { TriageForm } from './TriageForm';
+
+/**
+ * One task: claim it (admins, triage), reassign it (admins), and complete it with the form its
+ * kind needs (R-3 triage, R-5.2 verify/review, R-3.2 approve outcome).
+ */
+export function TaskPage({ taskKey, me, users }: { taskKey: number; me: User; users: User[] }) {
+  const [detail, setDetail] = useState<TaskDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [reassignTo, setReassignTo] = useState('');
+
+  const load = () =>
+    api.task(taskKey).then((d) => { setDetail(d); setError(null); }).catch((e) => setError(messageOf(e)));
+
+  useEffect(() => { void load(); }, [taskKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = async (action: () => Promise<unknown>, success: string, finished = false) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+      setMessage(success);
+      if (finished) setDone(true);
+      else await load();
+    } catch (e) {
+      setMessage(`Failed: ${messageOf(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error) return <section><h1>Task</h1><p className="error">{error}</p><a href="#/tasks">Back to my tasks</a></section>;
+  if (!detail) return <p>Loading…</p>;
+
+  const { task, request, claims } = detail;
+  const mine = task.assignee === me.username;
+  const isAdmin = me.role === 'ADMIN';
+  const claim = task.claimId ? claims.find((c) => String(c.id) === task.claimId) : undefined;
+
+  if (done) {
+    return (
+      <section>
+        <h1>{task.name}</h1>
+        <p className="message">{message}</p>
+        <a href="#/tasks">Back to my tasks</a>
+      </section>
+    );
+  }
+
+  const complete = (body: { routes?: RouteInput[]; decision?: string; reason?: string }, success: string) =>
+    act(() => api.completeTask(task.key, body), success, true);
+
+  return (
+    <section>
+      <h1>{task.name}</h1>
+      <p>
+        Request <strong>{request.referenceNo}</strong> from {request.sender} via {request.channel.toLowerCase()}
+        {request.subject && <> — “{request.subject}”</>} · status {request.status}
+        {request.needsReview && <span className="flag"> needs review: the attachment could not be read (R-1.2)</span>}
+      </p>
+      <p>Assignee: {task.assignee ?? <em>unassigned ({task.candidateGroups.join(', ')})</em>}</p>
+
+      <div className="actions">
+        {!task.assignee && isAdmin && task.elementId === TASK.TRIAGE && (
+          <button type="button" disabled={busy} onClick={() => act(() => api.claimTask(task.key), 'You claimed the task.')}>
+            Claim task
+          </button>
+        )}
+        {isAdmin && (
+          <>
+            <select aria-label="Reassign to" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}>
+              <option value="">Reassign to…</option>
+              {users.filter((u) => u.username !== task.assignee).map((u) => (
+                <option key={u.username} value={u.username}>{u.displayName}</option>
+              ))}
+            </select>
+            <button type="button" disabled={busy || !reassignTo}
+              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${reassignTo}.`)}>
+              Reassign
+            </button>
+          </>
+        )}
+      </div>
+      {message && <p className="message">{message}</p>}
+
+      {!mine && <p className="note">Only the assignee can complete this task.</p>}
+
+      {mine && task.elementId === TASK.TRIAGE && (
+        <TriageForm claims={claims} users={users} busy={busy}
+          onSubmit={(routes) => complete({ routes },
+            routes.length === 0 ? 'Request rejected: no claims were routed.' : `Triage complete: ${routes.length} claim(s) routed.`)} />
+      )}
+
+      {(task.elementId === TASK.VERIFY || task.elementId === TASK.REVIEW) && claim && (
+        <>
+          <ClaimCard claim={claim} />
+          {mine && (
+            <DecisionForm busy={busy}
+              onSubmit={(decision, reason) => complete({ decision, reason }, `Claim ${claim.claimNumber} ${decision.toLowerCase()}.`)} />
+          )}
+        </>
+      )}
+
+      {task.elementId === TASK.APPROVE_OUTCOME && (
+        <>
+          <ClaimTable claims={claims} />
+          {mine && (
+            <button type="button" disabled={busy}
+              onClick={() => complete({}, `Outcome approved for ${request.referenceNo}.`)}>
+              Approve outcome
+            </button>
+          )}
+        </>
+      )}
+
+      {task.elementId !== TASK.TRIAGE && task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} />}
+    </section>
+  );
+}
+
+function ClaimCard({ claim }: { claim: ClaimView }) {
+  return (
+    <dl className="claim">
+      <dt>Claim</dt><dd>{claim.claimNumber} ({claim.claimType})</dd>
+      <dt>Claimant</dt><dd>{claim.claimantName}{claim.claimantRef && ` · ${claim.claimantRef}`}</dd>
+      <dt>Amount</dt><dd>{claim.amount} {claim.currency}</dd>
+      {claim.incidentDate && <><dt>Incident</dt><dd>{claim.incidentDate}</dd></>}
+      {claim.description && <><dt>Description</dt><dd>{claim.description}</dd></>}
+      {claim.duplicateOf !== null && <><dt>Flag</dt><dd className="flag">possible duplicate of claim {claim.duplicateOf}</dd></>}
+      {claim.slaBreached && <><dt>SLA</dt><dd className="flag">breached</dd></>}
+      {claim.decision && <><dt>Rules said</dt><dd>{claim.decision}{claim.decisionReason && `: ${claim.decisionReason}`}</dd></>}
+    </dl>
+  );
+}
+
+function ClaimTable({ claims }: { claims: ClaimView[] }) {
+  return (
+    <table>
+      <thead>
+        <tr><th>Claim</th><th>Type</th><th>Amount</th><th>Route</th><th>Status</th><th>Decision</th><th>By</th></tr>
+      </thead>
+      <tbody>
+        {claims.map((c) => (
+          <tr key={c.id}>
+            <td>{c.claimNumber}</td>
+            <td>{c.claimType}</td>
+            <td>{c.amount} {c.currency}</td>
+            <td>{c.routingMode ?? ''}</td>
+            <td>{c.status}</td>
+            <td>{c.decision ?? ''}{c.decisionReason && <div className="note">{c.decisionReason}</div>}</td>
+            <td>{c.decidedBy ?? ''}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

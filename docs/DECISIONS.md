@@ -138,6 +138,14 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 - **Cancel (R-3.3):** admins only; 404 for an unknown request, 409 if already completed, rejected or cancelled. It publishes `RequestCancelled` with message id `cancel-<ref>` (a double click publishes once) and returns 202; the process finishes the cancellation.
 - **Open O-1 gap:** assignment changes are **not audited yet** (decided 2026-12-12: build step 7 without it). Options: (A) Camunda's own audit log, by enabling client operations (`camunda.data.audit-log.client.categories: [USER_TASKS]`), with the actor recorded as the backend's service client and 30-day default retention; (B) an `assignment_event` table written by the `task-notify` listener (engine assignments) and by `TaskService.changeAssignee` (facade), with the acting user and previous assignee. Either is a contained change later; history before it isn't backfilled.
 
+## DEC-17 Frontend and read endpoints (step 8)
+- **Read endpoints:** `GET /api/requests` lists the 100 most recent requests, newest first, with status and claim count, for any active user. `GET /api/users` lists active users, admins first.
+- **`GET /api/users` needs no `X-User`:** the "acting as" switcher must load before anyone is chosen. It exposes usernames, display names and roles only (no email). With act-as, anyone can be anyone anyway (DEC-5); real login (OIDC) would put it behind authentication.
+- **Pages:** hash routes (`#/requests`, `#/tasks`, `#/all-tasks`, `#/task/<key>`), so no router library. The dev server proxies `/api` to the backend on 8081, so no CORS setup.
+- **Forms:** the triage form checks the same rules as `TriageService` (MANUAL needs an assignee, SLA is a positive ISO-8601 duration) for immediate feedback; the backend stays the authority. Routing no claims turns the button into "Reject request" (R-3.2). Claims set to "Don't route" are left out, so the backend cancels them.
+- **Notifications (R-4):** the bell polls every 5 s with `afterId`. "Unread" is the highest id seen, kept in the browser per user, because marking read on the server isn't in the plan.
+- **Simulated email (DEC-9):** the button sends the claims of `samples/three-claims.csv` with a fresh Message-ID; "Resend last email" repeats the Message-ID to show duplicate detection (R-1.3).
+
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**
   - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.
