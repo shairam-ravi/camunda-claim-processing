@@ -10,10 +10,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.claimprocessing.TestcontainersConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
 /** R-5.1: one row per DMN rule, including the catch-all INCONCLUSIVE row (DEC-4). */
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 @CamundaSpringProcessTest
 class AutoVerifyRulesTest {
 

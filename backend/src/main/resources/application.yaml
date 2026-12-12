@@ -1,0 +1,29 @@
+# Local demo against infra/docker-compose.yml. Credentials here are the compose demo values only;
+# never put real secrets in this file (CLAUDE.md).
+spring:
+  application:
+    name: claims
+  datasource:
+    url: jdbc:postgresql://localhost:5432/claims
+    username: claims
+    password: ${CLAIMS_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+
+server:
+  port: 8081   # Camunda uses 8080
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: http://localhost:26500
+    rest-address: http://localhost:8080
+
+claims:
+  # Process start variables (R-7, R-7.1). Short values make SLA breaches visible in a live demo.
+  triage-sla: PT4H
+  outcome-sla: PT4H
