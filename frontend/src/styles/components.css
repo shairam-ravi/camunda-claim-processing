@@ -160,3 +160,15 @@
   font-size: var(--text-base);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 25%, transparent);
 }
+
+/* Sortable column headers (slice 10). The arrow is drawn by CSS so the header text stays the label. */
+.data-table th[scope='col'] > .sort-button {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: var(--control-height-sm); padding: 0; border: none; background: none;
+  font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.data-table th[scope='col'] > .sort-button:hover { color: var(--color-ink); }
+.sort-icon { font-size: 0.75em; color: var(--color-muted); }
+.sort-icon[data-dir='none']::after { content: '↕'; opacity: 0.6; }
+.sort-icon[data-dir='asc']::after { content: '▲'; color: var(--color-ink); }
+.sort-icon[data-dir='desc']::after { content: '▼'; color: var(--color-ink); }

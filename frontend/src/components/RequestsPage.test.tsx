@@ -184,4 +184,25 @@ describe('RequestsPage (UI-SPEC 5.1, slice 3)', () => {
     show();
     expect(await screen.findByText('No requests yet. Upload a CSV or simulate an email.')).toBeInTheDocument();
   });
+
+  it('slice 10: the Requests table sorts by a column, filters and pages the sorted rows, newest first until then', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.requests).mockResolvedValue([
+      request('REQ-B', 'TRIAGE', { receivedAt: '2026-12-12T12:00:00Z' }),
+      request('REQ-C', 'COMPLETED', { receivedAt: '2026-12-12T11:00:00Z', approvedCount: 1, rejectedCount: 0 }),
+      request('REQ-A', 'IN_VERIFICATION', { receivedAt: '2026-12-12T10:00:00Z' }),
+    ]);
+    show();
+    await screen.findByRole('row', { name: /REQ-B/ });
+    const refs = () => screen.getAllByRole('row').slice(1).map((r) => /REQ-\w/.exec(r.textContent ?? '')![0]);
+    expect(refs()).toEqual(['REQ-B', 'REQ-C', 'REQ-A']);
+    await user.click(screen.getByRole('button', { name: /^Reference/ }));
+    expect(screen.getByRole('columnheader', { name: /^Reference/ })).toHaveAttribute('aria-sort', 'ascending');
+    expect(refs()).toEqual(['REQ-A', 'REQ-B', 'REQ-C']);
+    await user.click(screen.getByRole('button', { name: /^Received/ }));
+    expect(refs()).toEqual(['REQ-A', 'REQ-C', 'REQ-B']); // oldest first
+    await user.click(screen.getByRole('button', { name: 'In progress · 2' }));
+    expect(refs()).toEqual(['REQ-A', 'REQ-B']);
+    expect(screen.queryByRole('button', { name: /^Action/ })).not.toBeInTheDocument();
+  });
 });

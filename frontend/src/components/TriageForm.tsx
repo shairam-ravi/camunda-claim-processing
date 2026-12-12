@@ -5,7 +5,7 @@ import {
   AUTO, completeBlocker, describeDuration, initialDrafts, isPerson, SLA_UNITS, summarize, toRoutes,
   validateDrafts, type RouteDraft, type SlaUnit,
 } from '../triage';
-import { Button, ConfirmDialog, DataTable, Flag, MonoId } from './ui';
+import { Button, ConfirmDialog, DataTable, Flag, MonoId, useSort } from './ui';
 
 interface Props {
   requestRef: string;
@@ -51,6 +51,12 @@ export function TriageForm({
     return next;
   };
   const allSelected = drafts.length > 0 && selected.size === drafts.length;
+  // Upload order until a column is chosen (slice 10). Sorting only reorders rows: choices stay with their claim.
+  const { sorted, by, onSort } = useSort(drafts, {
+    claim: (d) => byId.get(d.claimId)!.claimantName,
+    amount: (d) => byId.get(d.claimId)!.amount,
+    route: (d) => (isPerson(d.route) ? nameOf(d.route) : 'Auto (rules)'),
+  });
 
   const routeOptions = (
     <>
@@ -87,8 +93,8 @@ export function TriageForm({
           <input key="all" type="checkbox" aria-label="Select all claims" checked={allSelected} disabled={readOnly}
             onChange={() => setSelected(allSelected ? new Set() : new Set(drafts.map((d) => d.claimId)))} />,
           'Claim', sharedCurrency ? `Amount (${sharedCurrency})` : 'Amount', 'Route to', 'SLA',
-        ]}>
-          {drafts.map((d) => {
+        ]} sort={{ keys: [null, 'claim', 'amount', 'route', null], by, onSort }}>
+          {sorted.map((d) => {
             const c = byId.get(d.claimId)!;
             const error = errors[d.claimId] ?? serverErrors[d.claimId];
             const duplicate = c.duplicateOf !== null && byNumberId.get(c.duplicateOf);

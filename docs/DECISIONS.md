@@ -231,6 +231,12 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - Error states with Retry now cover My tasks (it showed a skeleton forever when the poll failed) and the app's first load of users.
     - A task the user may not open (403) says "You don't have access to this task. It belongs to someone else." with a link back, and no Retry. The spec's 403 text, "Only admins can see this page.", stays on All tasks.
     - New rows fade in briefly. The fade is switched off with `prefers-reduced-motion`.
+  - **Sortable columns (slice 10, added at the user's request on 2026-12-13):**
+    - Requests, All tasks, both My tasks groups, and the triage table sort by clicking a column header: ascending first, then descending. The active header carries `aria-sort`; the arrow is drawn with CSS, so the header text stays the label.
+    - Each table keeps its own order until a header is clicked: Requests newest first, task lists breached first then oldest, triage in upload order. Sorting is in the browser, over the rows the API returned (the latest 100 requests), and applies before filters and paging.
+    - People sort by display name; text sorts naturally ("C-9" before "C-10") and ignores case; empty values go last either way. "Age" sorts youngest first; "Created" oldest first.
+    - Each My tasks group sorts on its own. The breadcrumb's "Task n of N · Next" keeps the default My tasks order.
+    - Sorting the triage table only reorders rows; routes, SLA edits and selections stay with their claim.
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.

@@ -162,4 +162,46 @@ describe('All tasks (UI-SPEC 5.2, slice 4)', () => {
     expect(within(table).getByRole('row', { name: /REQ-2/ })).toBeInTheDocument();
     expect(within(table).getAllByRole('row')).toHaveLength(2);
   });
+
+describe('Sorting task lists (slice 10)', () => {
+  beforeEach(() => {
+    vi.mocked(api.tasks).mockReset().mockImplementation(async (scope) => (scope === 'mine' ? mine : everyone));
+    vi.mocked(api.requests).mockReset().mockResolvedValue([]);
+    vi.mocked(api.notifications).mockReset().mockResolvedValue([]);
+  });
+
+  it('slice 10: All tasks sorts by assignee name, not user id', async () => {
+    const user = userEvent.setup();
+    everyone = [
+      task(1, 'Verify claim', 'handler1'), // Casey Handler
+      task(2, 'Verify claim', 'admin1'), // Avery Admin
+      task(3, 'Triage claims', null),
+    ];
+    show(admin, 'all');
+    const table = await screen.findByRole('table', { name: 'All tasks' });
+    await user.click(within(table).getByRole('button', { name: /^Assignee/ }));
+    const assignees = () => within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1].textContent);
+    expect(assignees()).toEqual(['Avery Admin', 'Casey Handler', '—']);
+    await user.click(within(table).getByRole('button', { name: /^Assignee/ }));
+    expect(assignees()).toEqual(['Casey Handler', 'Avery Admin', '—']);
+  });
+
+  it('slice 10: each My tasks group sorts on its own; the other keeps its order', async () => {
+    const user = userEvent.setup();
+    mine = [
+      task(1, 'Triage claims', null), task(2, 'Triage claims', null),
+      task(3, 'Verify claim', 'admin1', { requestId: 'REQ-Z' }),
+      task(4, 'Approve request outcome', 'admin1', { requestId: 'REQ-M' }),
+    ];
+    show(admin, 'mine');
+    const assigned = await screen.findByRole('region', { name: 'Assigned to you' });
+    const unclaimed = screen.getByRole('region', { name: 'Unclaimed in claims-admins' });
+    await user.click(within(assigned).getByRole('button', { name: /^Task/ }));
+    expect(taskNames(assigned)).toEqual(['Approve request outcome', 'Verify claim']);
+    await user.click(within(assigned).getByRole('button', { name: /^Request/ }));
+    await user.click(within(assigned).getByRole('button', { name: /^Request/ }));
+    expect(taskNames(assigned)).toEqual(['Verify claim', 'Approve request outcome']); // REQ-Z first
+    expect(within(unclaimed).getAllByRole('columnheader').some((h) => h.hasAttribute('aria-sort'))).toBe(false);
+  });
+});
 });

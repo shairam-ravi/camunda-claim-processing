@@ -5,7 +5,7 @@ import { useLive } from '../live';
 import { breachForTask } from '../sla';
 import { messageOf, usePolling } from '../usePolling';
 import { useDisplayName } from '../users';
-import { Button, DataTable, EmptyState, ErrorBanner, MonoId, RowHeader, Skeleton, SlaBadge, useToast } from './ui';
+import { Button, DataTable, EmptyState, ErrorBanner, MonoId, RowHeader, Skeleton, SlaBadge, useSort, useToast } from './ui';
 
 const COLLAPSED = 3;
 
@@ -41,6 +41,19 @@ export function queueOrder(tasks: Task[], username: string, notifications: Notif
   return { unclaimed, assigned, all: [...unclaimed, ...assigned] };
 }
 
+/** What each sortable task column sorts by (slice 10). Age sorts youngest first; Created oldest first. */
+function taskAccessors(notifications: Notification[], nameOf: (u: string | null) => string) {
+  return {
+    task: (t: Task) => t.name,
+    request: (t: Task) => t.requestId,
+    age: (t: Task) => (t.createdAt ? Date.now() - Date.parse(t.createdAt) : null),
+    created: (t: Task) => t.createdAt,
+    sla: (t: Task) => (breachForTask(t.key, notifications).breached ? 'SLA breached' : null),
+    assignee: (t: Task) => (t.assignee ? nameOf(t.assignee) : null),
+    group: (t: Task) => t.candidateGroups.join(', ') || null,
+  };
+}
+
 function RequestCell({ task, counts }: { task: Task; counts: Map<string, number> }) {
   if (!task.requestId) return null;
   const count = counts.get(task.requestId);
@@ -56,7 +69,6 @@ function MyTasks({ me }: { me: User }) {
   const { myTasks, myTasksError, reloadMyTasks, notifications } = useLive();
   const counts = useClaimCounts();
   const toast = useToast();
-  const [expanded, setExpanded] = useState(false);
   const [claiming, setClaiming] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +78,6 @@ function MyTasks({ me }: { me: User }) {
   if (myTasks === undefined) return loadError || <Skeleton rows={4} label="Loading your tasks" />;
 
   const { unclaimed, assigned } = queueOrder(myTasks, me.username, notifications);
-  const shownUnclaimed = expanded ? unclaimed : unclaimed.slice(0, COLLAPSED);
   const groups = [...new Set(unclaimed.flatMap((t) => t.candidateGroups))].join(', ');
 
   const claim = async (t: Task) => {
@@ -91,28 +102,8 @@ function MyTasks({ me }: { me: User }) {
       {unclaimed.length > 0 && (
         <section className="task-group" aria-labelledby="unclaimed-title">
           <h2 id="unclaimed-title" className="group-title">Unclaimed in {groups}</h2>
-          <DataTable label={`Unclaimed in ${groups}`} columns={['Task', 'Request', 'Age', 'SLA', 'Action']}>
-            {shownUnclaimed.map((t) => {
-              const breach = breachForTask(t.key, notifications);
-              return (
-                <tr key={t.key}>
-                  <RowHeader><a href={`#/task/${t.key}`}>{t.name}</a></RowHeader>
-                  <td><RequestCell task={t} counts={counts} /></td>
-                  <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
-                  <td><SlaBadge {...breach} /></td>
-                  <td className="cell-action">
-                    <Button small disabled={claiming !== null} onClick={() => void claim(t)}
-                      aria-label={`Claim ${t.name} for ${t.requestId}`}>Claim</Button>
-                  </td>
-                </tr>
-              );
-            })}
-          </DataTable>
-          {unclaimed.length > COLLAPSED && (
-            <Button variant="ghost" small onClick={() => setExpanded(!expanded)}>
-              {expanded ? 'Show fewer' : `Show ${unclaimed.length - COLLAPSED} more`}
-            </Button>
-          )}
+          <UnclaimedTable label={`Unclaimed in ${groups}`} tasks={unclaimed} counts={counts} claiming={claiming}
+            onClaim={(t) => void claim(t)} />
         </section>
       )}
 
@@ -121,19 +112,68 @@ function MyTasks({ me }: { me: User }) {
         {assigned.length === 0 ? (
           <EmptyState>Nothing assigned to you.</EmptyState>
         ) : (
-          <DataTable label="Assigned to you" columns={['Task', 'Request', 'SLA', 'Age']}>
-            {assigned.map((t) => (
-              <tr key={t.key}>
-                <RowHeader><a href={`#/task/${t.key}`}>{t.name}</a></RowHeader>
-                <td><RequestCell task={t} counts={counts} /></td>
-                <td><SlaBadge {...breachForTask(t.key, notifications)} /></td>
-                <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
-              </tr>
-            ))}
-          </DataTable>
+          <AssignedTable tasks={assigned} counts={counts} />
         )}
       </section>
     </div>
+  );
+}
+
+/** Unclaimed group tasks: 3 rows, then "Show N more"; sorting covers the whole group. */
+function UnclaimedTable({ label, tasks, counts, claiming, onClaim }: {
+  label: string;
+  tasks: Task[];
+  counts: Map<string, number>;
+  claiming: number | null;
+  onClaim: (t: Task) => void;
+}) {
+  const { notifications } = useLive();
+  const nameOf = useDisplayName();
+  const { sorted, by, onSort } = useSort(tasks, taskAccessors(notifications, nameOf));
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? sorted : sorted.slice(0, COLLAPSED);
+  return (
+    <>
+      <DataTable label={label} columns={['Task', 'Request', 'Age', 'SLA', 'Action']}
+        sort={{ keys: ['task', 'request', 'age', 'sla', null], by, onSort }}>
+        {shown.map((t) => (
+          <tr key={t.key}>
+            <RowHeader><a href={`#/task/${t.key}`}>{t.name}</a></RowHeader>
+            <td><RequestCell task={t} counts={counts} /></td>
+            <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
+            <td><SlaBadge {...breachForTask(t.key, notifications)} /></td>
+            <td className="cell-action">
+              <Button small disabled={claiming !== null} onClick={() => onClaim(t)}
+                aria-label={`Claim ${t.name} for ${t.requestId}`}>Claim</Button>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+      {sorted.length > COLLAPSED && (
+        <Button variant="ghost" small onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show fewer' : `Show ${sorted.length - COLLAPSED} more`}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function AssignedTable({ tasks, counts }: { tasks: Task[]; counts: Map<string, number> }) {
+  const { notifications } = useLive();
+  const nameOf = useDisplayName();
+  const { sorted, by, onSort } = useSort(tasks, taskAccessors(notifications, nameOf));
+  return (
+    <DataTable label="Assigned to you" columns={['Task', 'Request', 'SLA', 'Age']}
+      sort={{ keys: ['task', 'request', 'sla', 'age'], by, onSort }}>
+      {sorted.map((t) => (
+        <tr key={t.key}>
+          <RowHeader><a href={`#/task/${t.key}`}>{t.name}</a></RowHeader>
+          <td><RequestCell task={t} counts={counts} /></td>
+          <td><SlaBadge {...breachForTask(t.key, notifications)} /></td>
+          <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
+        </tr>
+      ))}
+    </DataTable>
   );
 }
 
@@ -150,6 +190,8 @@ function AllTasks({ me }: { me: User }) {
   const counts = useClaimCounts();
   const nameOf = useDisplayName();
   const [filter, setFilter] = useState<FilterId>('all');
+  const urgent = [...(tasks ?? [])].sort(byUrgency(notifications));
+  const { sorted, by, onSort } = useSort(urgent, taskAccessors(notifications, nameOf));
 
   const test = (t: Task, id: FilterId) =>
     id === 'all' || (id === 'unassigned' ? !t.assignee : t.assignee === me.username);
@@ -158,7 +200,7 @@ function AllTasks({ me }: { me: User }) {
   if (tasks === undefined) return <Skeleton rows={5} label="Loading all tasks" />;
   if (tasks.length === 0) return <EmptyState>No open tasks.</EmptyState>;
 
-  const visible = tasks.filter((t) => test(t, filter)).sort(byUrgency(notifications));
+  const visible = sorted.filter((t) => test(t, filter));
 
   return (
     <div className="task-queue">
@@ -170,7 +212,8 @@ function AllTasks({ me }: { me: User }) {
           </button>
         ))}
       </div>
-      <DataTable label="All tasks" columns={['Task', 'Request', 'Assignee', 'Group', 'Created']}>
+      <DataTable label="All tasks" columns={['Task', 'Request', 'Assignee', 'Group', 'Created']}
+        sort={{ keys: ['task', 'request', 'assignee', 'group', 'created'], by, onSort }}>
         {visible.map((t) => (
           <tr key={t.key}>
             <RowHeader>

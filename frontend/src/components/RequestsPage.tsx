@@ -6,7 +6,7 @@ import { messageOf, usePolling } from '../usePolling';
 import { useDisplayName } from '../users';
 import {
   Button, ConfirmDialog, DataTable, EmptyState, ErrorBanner, Flag, MonoId, RowHeader, Skeleton, StatusBadge,
-  useToast,
+  statusLabel, useSort, useToast,
 } from './ui';
 
 /** Requests the backend still lets an admin cancel (R-3.3); a closed one answers 409. */
@@ -91,7 +91,14 @@ export function RequestsPage({ me }: { me: User }) {
 
   const all = requests ?? [];
   const active = FILTERS.find((f) => f.id === filter)!;
-  const filtered = all.filter(active.test);
+  // Newest first (the API's order) until a column is chosen (slice 10); filter and page the sorted rows.
+  const { sorted, by, onSort } = useSort(all, {
+    reference: (r) => r.referenceNo,
+    status: (r) => statusLabel(r.status),
+    from: (r) => nameOf(r.sender),
+    received: (r) => r.receivedAt,
+  });
+  const filtered = sorted.filter(active.test);
   const visible = filtered.slice(0, shown);
 
   return (
@@ -150,7 +157,8 @@ export function RequestsPage({ me }: { me: User }) {
           </div>
 
           <DataTable label="Requests" className="requests-table"
-            columns={['Reference', 'Status', 'From', 'Received', 'Action']}>
+            columns={['Reference', 'Status', 'From', 'Received', 'Action']}
+            sort={{ keys: ['reference', 'status', 'from', 'received', null], by, onSort }}>
             {visible.map((r) => (
               <tr key={r.referenceNo} className={success?.ref === r.referenceNo ? 'is-new' : undefined}>
                 <RowHeader>

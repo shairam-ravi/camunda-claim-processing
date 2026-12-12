@@ -3,3 +3,4 @@ export { Badge, DecisionBadge, Flag, SlaBadge, StatusBadge, statusLabel, type To
 export { ConfirmDialog } from './ConfirmDialog';
 export { Button, Field, MonoId, type ButtonVariant } from './controls';
 export { DataTable, EmptyState, ErrorBanner, RowHeader, Skeleton, ToastProvider, useToast } from './states';
+export { useSort, type SortState } from './sort';

@@ -133,4 +133,20 @@ describe('TriageForm (R-3, UI-SPEC 5.3)', () => {
     expect(screen.queryByRole('button', { name: 'Complete triage' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject whole request…' })).not.toBeInTheDocument();
   });
+
+  it('slice 10: sorting the routing table keeps every choice already made', async () => {
+    const user = userEvent.setup();
+    form([claim(1, { amount: 300 }), claim(2, { amount: 20 }), claim(3, { amount: 1000 })]);
+    await user.selectOptions(screen.getByLabelText('Route CN-1 to'), 'handler1');
+    await user.click(screen.getByLabelText('Select CN-3'));
+    await user.click(screen.getByRole('button', { name: /^Amount/ }));
+    const order = () => screen.getAllByRole('row').slice(1).map((r) => /CN-\d/.exec(r.textContent ?? '')![0]);
+    expect(order()).toEqual(['CN-2', 'CN-1', 'CN-3']);
+    await user.click(screen.getByRole('button', { name: /^Amount/ }));
+    expect(order()).toEqual(['CN-3', 'CN-1', 'CN-2']);
+    expect(screen.getByLabelText('Route CN-1 to')).toHaveValue('handler1');
+    expect(screen.getByLabelText('Select CN-3')).toBeChecked();
+    await user.click(screen.getByRole('button', { name: /^Route to/ }));
+    expect(order()[2]).toBe('CN-1'); // by route label: Auto (rules) before Casey Handler
+  });
 });
