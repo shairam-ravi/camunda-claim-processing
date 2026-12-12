@@ -53,3 +53,4 @@ CPT classes: `ClaimRequestProcessTest` (CRP), `ClaimVerificationProcessTest` (CV
 | Date | Req IDs | Change |
 |---|---|---|
 | 2026-12-12 | all | Create mode: both processes and 3 DMNs generated test-first (25 CPT tests green), placeholder DI. Awaiting one-time lane layout in Desktop Modeler. |
+| 2026-12-12 | — | Lanes laid out by the user in Desktop Modeler (DI only). Lint 0 errors, 25 CPT tests green. Change mode from now on. |
