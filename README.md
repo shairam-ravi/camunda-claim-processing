@@ -7,24 +7,48 @@ after its decisions are recorded reverts them (compensation).
 - Requirements: `docs/REQUIREMENTS.md` · Plan: `docs/PLAN.md` · Decisions: `docs/DECISIONS.md` · Tests: `docs/TESTING.md`
 - Stack: Camunda 8.10.13 Self-Managed (PostgreSQL secondary storage), Spring Boot 4.1.3 / Java 21, PostgreSQL 16, React + Vite + TypeScript.
 
-## Run it
+## Set up after cloning
 
-Needs Docker, Java 21 and Node 20+.
+**Install first:** Docker Desktop (or Docker Engine with Compose v2), JDK 21, and Node **20.19+ or
+22.12+** (Vite 8's minimum). Docker needs about 3 GB of memory, and ports 5432, 8080, 8081, 5173,
+26500 and 9600 must be free.
 
-**Credentials first.** No passwords are committed. Copy the example file and replace every value
-with your own throwaway local passwords:
+Then, from the repo root (same command on Windows, macOS and Linux):
 
 ```bash
-cp infra/.env.example infra/.env      # git-ignored; never commit it
+git clone https://github.com/shairam-ravi/camunda-claim-processing.git
+cd camunda-claim-processing
+node scripts/setup.mjs          # add --e2e for the Playwright browser, --no-start to skip Docker
 ```
 
-Docker Compose and the backend both read `infra/.env`. The example values are placeholders: don't
-use them, and don't reuse passwords you use anywhere else.
+The script is safe to run again; each step skips what is already done. It:
+1. **Checks the tools:** Node, Java 21, and Docker running. It stops with a clear message if one is missing.
+2. **Checks the ports** and warns about any that are taken.
+3. **Creates `infra/.env`** with random local passwords if it doesn't exist. There is nothing to
+   replace: the file is ready to use. It is git-ignored and the passwords are never printed; the
+   Camunda login password is `CAMUNDA_DEMO_PASSWORD` in it. If `infra/.env` already exists, it
+   checks that every key has a value and warns about any still set to the example placeholder.
+4. **Installs dependencies:** `npm ci` in `frontend/` and in the BPMN lint folder, and compiles the
+   backend (downloading its Maven dependencies).
+5. **Starts Postgres and Camunda** with Docker Compose and waits until Camunda is healthy.
+
+**Setting it up by hand** instead: copy `infra/.env.example` to `infra/.env` and replace every
+value. Use letters, digits and dashes only: Docker Compose and Spring read the file with different
+quoting rules. Then run `docker compose -f infra/docker-compose.yml up -d` and wait until
+`docker compose -f infra/docker-compose.yml ps` shows `orchestration` as healthy.
+
+**Passwords are fixed when Postgres first starts.** Changing them in `infra/.env` later has no
+effect until you reset the stack with `docker compose -f infra/docker-compose.yml down -v`, which
+deletes all demo data.
+
+## Run it
+
+Start Camunda first (the setup script does), then run the backend and frontend in **two terminals**
+from the repo root. The backend deploys the BPMN when it starts, so it fails if Camunda isn't healthy yet.
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d          # Postgres + Camunda (Operate/Tasklist on :8080)
-cd backend  && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # API on :8081
-cd frontend && npm install && npm run dev                  # UI on http://localhost:5173
+cd backend  && ./mvnw spring-boot:run "-Dspring-boot.run.profiles=demo"   # API on :8081 (Windows: .\mvnw.cmd)
+cd frontend && npm run dev                                               # UI on http://localhost:5173
 ```
 
 The `demo` profile enables the simulated-email endpoint. There is no login: pick a user in
@@ -69,10 +93,11 @@ Tasklist bypasses the backend, so routes and decisions would not be saved.
 
 ```bash
 cd backend  && ./mvnw test                 # unit, slice, Postgres and Camunda process tests (needs Docker)
-node .claude/skills/bpmn-modeler/scripts/lint.mjs   # BPMN lint, 0 errors (npm install in that folder first)
+node .claude/skills/bpmn-modeler/scripts/lint.mjs   # BPMN lint, 0 errors
 cd frontend && npm test                    # Vitest
 cd frontend && npx playwright test         # one end-to-end smoke test; needs the Compose stack up
+node --test scripts/setup.test.mjs         # the setup script's own tests
 ```
 
 The smoke test starts the backend and the dev server itself, or reuses ones already running.
-First time: `npx playwright install chromium`.
+It needs the Chromium browser: `node scripts/setup.mjs --e2e`, or `npx playwright install chromium` in `frontend/`.
