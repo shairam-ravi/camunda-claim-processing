@@ -97,6 +97,11 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
   - `received(request, actor)`: the creation row (`null → RECEIVED`). The actor is the sender or uploader.
   - `change(request, to, actor, jobKey)`: for a loaded request. The audit row is inserted first with `on conflict do nothing`, then the status is set (O-2). If the request is already in `to`, nothing changes.
   - `changeIfIn(ref, from, to, actor, jobKey)`: for parallel multi-instance jobs such as `record-decision`. It locks the row and re-checks the status in one statement (`with … for update … update … returning` the old status). Exactly one job wins and writes the row. This is tested with two concurrent jobs.
+- **What each guard protects in `record-decision`.** Two mechanisms, each for a different failure:
+  - *Retries and redeliveries* of one job keep its job key. The `claim_event` marker (unique on claim and job key) stops them before the status change. If the first attempt is still in flight, the retry's insert waits on the unique index, then does nothing.
+  - *Parallel instances* (one job per claim, each with its own key) all try to move the same request. A key that includes the job key can't stop that; the guarded update does. The winner holds the row lock until commit, and the others re-check the status and change nothing.
+  - So `request_event_job_uk` isn't load-bearing here, and `changeIfIn` ignores its insert result. It matters for `change()` (finalize, reject, cancel), and it's a backstop against duplicate rows.
+  - The explicit `for update` is only there to capture `from_status`, because `update … returning` gives new values only. A plain `update … where status = any(?)` is just as race-safe, since Postgres re-checks the condition after waiting for the row.
 - **Who appears as actor:** the sender or uploader for receipt, `system` for intake's move to triage and for every worker, and later the admin for triage completion (step 7).
 - **Test fixtures** set status with plain SQL, so the audit assertions see only the rows written by the code under test.
 - **Production:** the same table. Add a request-history view in the UI and keep the table if the audit has to be exported.
