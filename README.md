@@ -30,7 +30,7 @@ Tasklist bypasses the backend, so routes and decisions would not be saved.
    **Upload**. A request `REQ-…` with 3 claims appears in status TRIAGE. Admins get a notification (bell).
 2. **Triage (R-3).** Open **My tasks** → **Triage claims** → **Claim task**. Route:
    - `CN-1001` (insurance, 800 EUR): **Auto**. The rules approve insurance claims up to 1000.
-   - `CN-1002`: **Manual** → Casey Handler, SLA `PT1M` (one minute, to show a breach).
+   - `CN-1002`: **Manual** → Casey Handler, SLA **1 minute** (to show a breach).
    - `CN-1003`: **Manual** → Drew Handler.
 
    **Complete triage.** The request moves to IN_VERIFICATION.

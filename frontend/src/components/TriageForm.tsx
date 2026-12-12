@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { ClaimView, RouteInput, User } from '../api';
-import { initialDrafts, toRoutes, validateDrafts, type Mode, type RouteDraft } from '../triage';
+import {
+  describeDuration, initialDrafts, SLA_UNITS, toRoutes, validateDrafts, type Mode, type RouteDraft, type SlaUnit,
+} from '../triage';
 
 interface Props {
   claims: ClaimView[];
@@ -29,13 +31,13 @@ export function TriageForm({ claims, users, onSubmit, busy = false }: Props) {
   const byId = new Map(claims.map((c) => [c.id, c]));
 
   return (
-    <form onSubmit={submit} className="triage">
+    <form onSubmit={submit} className="triage" noValidate>
       {drafts.length === 0 && (
         <p className="note">This request has no claims to route. Completing triage rejects it (R-3.2).</p>
       )}
       <table>
         <thead>
-          <tr><th>Claim</th><th>Type</th><th>Claimant</th><th>Amount</th><th>Route</th><th>Assignee</th><th>SLA</th></tr>
+          <tr><th>Claim</th><th>Type</th><th>Claimant</th><th>Amount</th><th>Route</th><th>Assignee</th><th>SLA (leave empty for the default)</th></tr>
         </thead>
         <tbody>
           {drafts.map((d) => {
@@ -71,8 +73,16 @@ export function TriageForm({ claims, users, onSubmit, busy = false }: Props) {
                 </td>
                 <td>
                   {d.mode !== 'SKIP' && (
-                    <input aria-label={`SLA for ${c.claimNumber}`} placeholder={c.defaultSla} size={8}
-                      value={d.slaDuration} onChange={(e) => update(d.claimId, { slaDuration: e.target.value })} />
+                    <div className="sla">
+                      <input aria-label={`SLA for ${c.claimNumber}`} type="number" min={1} step={1}
+                        inputMode="numeric" className="sla-amount" value={d.slaAmount}
+                        onChange={(e) => update(d.claimId, { slaAmount: e.target.value })} />
+                      <select aria-label={`SLA unit for ${c.claimNumber}`} value={d.slaUnit}
+                        onChange={(e) => update(d.claimId, { slaUnit: e.target.value as SlaUnit })}>
+                        {SLA_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                      </select>
+                      <div className="note">Default: {describeDuration(c.defaultSla)}</div>
+                    </div>
                   )}
                 </td>
               </tr>

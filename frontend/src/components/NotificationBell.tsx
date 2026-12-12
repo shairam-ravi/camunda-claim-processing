@@ -34,6 +34,24 @@ export function NotificationBell({ username }: { username: string }) {
     };
   }, [username]);
 
+  // Close on Escape or on a click outside the bell, like any dropdown.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onPointer = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointer);
+    };
+  }, [open]);
+
   const unread = items.filter((n) => n.id > seen).length;
 
   const toggle = () => {
@@ -46,7 +64,7 @@ export function NotificationBell({ username }: { username: string }) {
   };
 
   return (
-    <div className="bell">
+    <div className="bell" ref={root}>
       <button type="button" onClick={toggle} aria-label={`Notifications, ${unread} unread`}>
         🔔{unread > 0 && <span className="badge">{unread}</span>}
       </button>

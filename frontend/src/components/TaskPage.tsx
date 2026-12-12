@@ -96,7 +96,8 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
         {request.subject && <> — “{request.subject}”</>} · status {request.status}
         {request.needsReview && <span className="flag"> needs review: the attachment could not be read (R-1.2)</span>}
       </p>
-      <p>Assignee: {task.assignee ?? <em>unassigned ({task.candidateGroups.join(', ')})</em>}</p>
+      <p>Assignee: {task.assignee ?? 'unassigned'}</p>
+      {task.candidateGroups.length > 0 && <p>Group: {task.candidateGroups.join(', ')}</p>}
 
       <div className="actions">
         {!task.assignee && isAdmin && task.elementId === TASK.TRIAGE && (

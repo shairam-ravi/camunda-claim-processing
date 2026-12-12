@@ -51,6 +51,19 @@ describe('TaskPage (R-3, R-6)', () => {
     expect(api.task).toHaveBeenCalledTimes(4);
   });
 
+  it('R-2: the task page shows the assignee and the candidate group separately', async () => {
+    vi.mocked(api.task).mockResolvedValue(detail(null));
+    const { rerender } = render(<TaskPage taskKey={7} me={admin} users={users} settleDelayMs={1} />);
+
+    expect(await screen.findByText('Assignee: unassigned')).toBeInTheDocument();
+    expect(screen.getByText('Group: claims-admins')).toBeInTheDocument();
+
+    vi.mocked(api.task).mockResolvedValue(detail('admin1'));
+    rerender(<TaskPage key="again" taskKey={7} me={admin} users={users} settleDelayMs={1} />);
+    expect(await screen.findByText('Assignee: admin1')).toBeInTheDocument();
+    expect(screen.getByText('Group: claims-admins')).toBeInTheDocument();
+  });
+
   it('R-3, R-5.3: an admin step can only be reassigned to admins', async () => {
     vi.mocked(api.task).mockResolvedValue(detail('admin1'));
     const admin2: User = { username: 'admin2', displayName: 'Blake Admin', role: 'ADMIN' };

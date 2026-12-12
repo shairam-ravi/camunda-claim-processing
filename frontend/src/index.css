@@ -46,3 +46,6 @@ dl.claim dd { margin: 0; }
 .bell-list li { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .bell-list li.unread { background: #f3f6ff; }
 .bell-list small { display: block; color: #777; }
+.sla { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.sla-amount { width: 4.5rem; }
+.sla .note { flex-basis: 100%; font-size: 0.8rem; }

@@ -14,7 +14,7 @@ export function TaskList({ scope, title }: { scope: 'mine' | 'all'; title: strin
       {tasks && tasks.length > 0 && (
         <table>
           <thead>
-            <tr><th>Task</th><th>Request</th><th>Claim</th><th>Assignee</th><th>Created</th></tr>
+            <tr><th>Task</th><th>Request</th><th>Claim</th><th>Assignee</th><th>Group</th><th>Created</th></tr>
           </thead>
           <tbody>
             {tasks.map((t) => (
@@ -22,7 +22,8 @@ export function TaskList({ scope, title }: { scope: 'mine' | 'all'; title: strin
                 <td><a href={`#/task/${t.key}`}>{t.name}</a></td>
                 <td>{t.requestId}</td>
                 <td>{t.claimId ?? ''}</td>
-                <td>{t.assignee ?? <em>{t.candidateGroups.join(', ') || 'unassigned'}</em>}</td>
+                <td>{t.assignee ?? '—'}</td>
+                <td>{t.candidateGroups.length > 0 ? t.candidateGroups.join(', ') : '—'}</td>
                 <td>{t.createdAt ? new Date(t.createdAt).toLocaleString() : ''}</td>
               </tr>
             ))}
