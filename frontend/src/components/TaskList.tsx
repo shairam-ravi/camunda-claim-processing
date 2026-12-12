@@ -1,36 +1,180 @@
-import { api } from '../api';
-import { usePolling } from '../usePolling';
+import { useState } from 'react';
+import { api, type Notification, type Task, type User } from '../api';
+import { timeAgo } from '../format';
+import { useLive } from '../live';
+import { breachForTask } from '../sla';
+import { messageOf, usePolling } from '../usePolling';
 import { useDisplayName } from '../users';
+import { Button, DataTable, EmptyState, ErrorBanner, MonoId, RowHeader, Skeleton, SlaBadge, useToast } from './ui';
 
-/** My tasks / All tasks (R-6), polled every 5 s. */
-export function TaskList({ scope }: { scope: 'mine' | 'all' }) {
-  const { data: tasks, error } = usePolling(() => api.tasks(scope), [scope]);
-  const nameOf = useDisplayName();
+const COLLAPSED = 3;
+
+/**
+ * UI-SPEC 5.2: a work queue (R-2, R-6). My tasks uses the shell's shared poll; All tasks (admins)
+ * polls every task. Claim counts come from the request list (DEC-20); SLA breaches from the
+ * viewer's notifications, since the API has no due times (DEC-21).
+ */
+export function TaskList({ scope, me }: { scope: 'mine' | 'all'; me: User }) {
+  return scope === 'mine' ? <MyTasks me={me} /> : <AllTasks me={me} />;
+}
+
+function useClaimCounts(): Map<string, number> {
+  const { data } = usePolling(() => api.requests(), []);
+  return new Map((data ?? []).map((r) => [r.referenceNo, r.claimCount]));
+}
+
+/** Breached first, then oldest first. */
+function byUrgency(notifications: Notification[]) {
+  return (a: Task, b: Task) => {
+    const breachedA = breachForTask(a.key, notifications).breached;
+    const breachedB = breachForTask(b.key, notifications).breached;
+    if (breachedA !== breachedB) return breachedA ? -1 : 1;
+    return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+  };
+}
+
+function RequestCell({ task, counts }: { task: Task; counts: Map<string, number> }) {
+  if (!task.requestId) return null;
+  const count = counts.get(task.requestId);
+  return (
+    <span className="request-cell">
+      <MonoId value={task.requestId} />
+      {count !== undefined && <span className="cell-sub-inline">· {count} claim{count === 1 ? '' : 's'}</span>}
+    </span>
+  );
+}
+
+function MyTasks({ me }: { me: User }) {
+  const { myTasks, reloadMyTasks, notifications } = useLive();
+  const counts = useClaimCounts();
+  const toast = useToast();
+  const [expanded, setExpanded] = useState(false);
+  const [claiming, setClaiming] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (myTasks === undefined) return <Skeleton rows={4} label="Loading your tasks" />;
+
+  const sort = byUrgency(notifications);
+  const unclaimed = myTasks.filter((t) => !t.assignee && t.candidateGroups.length > 0).sort(sort);
+  const assigned = myTasks.filter((t) => t.assignee === me.username).sort(sort);
+  const shownUnclaimed = expanded ? unclaimed : unclaimed.slice(0, COLLAPSED);
+  const groups = [...new Set(unclaimed.flatMap((t) => t.candidateGroups))].join(', ');
+
+  const claim = async (t: Task) => {
+    setClaiming(t.key);
+    setError(null);
+    try {
+      await api.claimTask(t.key);
+      toast.show(`You claimed ${t.name} for ${t.requestId}.`);
+      await reloadMyTasks();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setClaiming(null);
+    }
+  };
 
   return (
-    <section>
-      {error && <p className="error">{error}</p>}
-      {tasks === undefined && !error && <p>Loading…</p>}
-      {tasks?.length === 0 && <p className="note">No open tasks.</p>}
-      {tasks && tasks.length > 0 && (
-        <table>
-          <thead>
-            <tr><th>Task</th><th>Request</th><th>Claim</th><th>Assignee</th><th>Group</th><th>Created</th></tr>
-          </thead>
-          <tbody>
-            {tasks.map((t) => (
+    <div className="task-queue">
+      {error && <ErrorBanner message={error} />}
+
+      {unclaimed.length > 0 && (
+        <section className="task-group" aria-labelledby="unclaimed-title">
+          <h2 id="unclaimed-title" className="group-title">Unclaimed in {groups}</h2>
+          <DataTable label={`Unclaimed in ${groups}`} columns={['Task', 'Request', 'Age', 'SLA', 'Action']}>
+            {shownUnclaimed.map((t) => {
+              const breach = breachForTask(t.key, notifications);
+              return (
+                <tr key={t.key}>
+                  <RowHeader><a href={`#/task/${t.key}`}>{t.name}</a></RowHeader>
+                  <td><RequestCell task={t} counts={counts} /></td>
+                  <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
+                  <td><SlaBadge {...breach} /></td>
+                  <td className="cell-action">
+                    <Button small disabled={claiming !== null} onClick={() => void claim(t)}
+                      aria-label={`Claim ${t.name} for ${t.requestId}`}>Claim</Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
+          {unclaimed.length > COLLAPSED && (
+            <Button variant="ghost" small onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Show fewer' : `Show ${unclaimed.length - COLLAPSED} more`}
+            </Button>
+          )}
+        </section>
+      )}
+
+      <section className="task-group" aria-labelledby="assigned-title">
+        <h2 id="assigned-title" className="group-title">Assigned to you</h2>
+        {assigned.length === 0 ? (
+          <EmptyState>Nothing assigned to you.</EmptyState>
+        ) : (
+          <DataTable label="Assigned to you" columns={['Task', 'Request', 'SLA', 'Age']}>
+            {assigned.map((t) => (
               <tr key={t.key}>
-                <td><a href={`#/task/${t.key}`}>{t.name}</a></td>
-                <td>{t.requestId}</td>
-                <td>{t.claimId ?? ''}</td>
-                <td>{t.assignee ? nameOf(t.assignee) : '—'}</td>
-                <td>{t.candidateGroups.length > 0 ? t.candidateGroups.join(', ') : '—'}</td>
-                <td>{t.createdAt ? new Date(t.createdAt).toLocaleString() : ''}</td>
+                <RowHeader><a href={`#/task/${t.key}`}>{t.name}</a></RowHeader>
+                <td><RequestCell task={t} counts={counts} /></td>
+                <td><SlaBadge {...breachForTask(t.key, notifications)} /></td>
+                <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+          </DataTable>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'unassigned', label: 'Unassigned' },
+  { id: 'mine', label: 'Mine' },
+] as const;
+type FilterId = (typeof FILTERS)[number]['id'];
+
+function AllTasks({ me }: { me: User }) {
+  const { data: tasks, error, reload } = usePolling(() => api.tasks('all'), []);
+  const { notifications } = useLive();
+  const counts = useClaimCounts();
+  const nameOf = useDisplayName();
+  const [filter, setFilter] = useState<FilterId>('all');
+
+  const test = (t: Task, id: FilterId) =>
+    id === 'all' || (id === 'unassigned' ? !t.assignee : t.assignee === me.username);
+
+  if (error) return <ErrorBanner message={`Couldn't load tasks: ${error}`} onRetry={() => void reload()} />;
+  if (tasks === undefined) return <Skeleton rows={5} label="Loading all tasks" />;
+  if (tasks.length === 0) return <EmptyState>No open tasks.</EmptyState>;
+
+  const visible = tasks.filter((t) => test(t, filter)).sort(byUrgency(notifications));
+
+  return (
+    <div className="task-queue">
+      <div className="filters" role="group" aria-label="Filter tasks">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" className="filter-pill" aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}>
+            {f.label} · {tasks.filter((t) => test(t, f.id)).length}
+          </button>
+        ))}
+      </div>
+      <DataTable label="All tasks" columns={['Task', 'Request', 'Assignee', 'Group', 'Created']}>
+        {visible.map((t) => (
+          <tr key={t.key}>
+            <RowHeader>
+              <a href={`#/task/${t.key}`}>{t.name}</a>
+              <div><SlaBadge {...breachForTask(t.key, notifications)} /></div>
+            </RowHeader>
+            <td><RequestCell task={t} counts={counts} /></td>
+            <td>{t.assignee ? nameOf(t.assignee) : '—'}</td>
+            <td>{t.candidateGroups.length > 0 ? t.candidateGroups.join(', ') : '—'}</td>
+            <td className="cell-muted">{t.createdAt ? timeAgo(t.createdAt) : ''}</td>
+          </tr>
+        ))}
+      </DataTable>
+      {visible.length === 0 && <p className="note">No tasks match this filter.</p>}
+    </div>
   );
 }

@@ -14,7 +14,13 @@ const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 async function openMyTask(page: Page, ref: string, taskName: string) {
   await mainNav(page).getByRole('link', { name: /^My tasks/ }).click();
   const link = page.getByRole('row').filter({ hasText: ref }).getByRole('link', { name: taskName });
-  await expect(link).toBeVisible(); // created asynchronously; the list polls every 5 s
+  // The task is created asynchronously and the list polls every 5 s. The unclaimed group shows
+  // its 3 oldest tasks (UI-SPEC 5.2), so expand it when there are more.
+  await expect(async () => {
+    const more = page.getByRole('button', { name: /^Show \d+ more$/ });
+    if (await more.isVisible()) await more.click();
+    await expect(link).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 45_000 });
   await link.click();
   await expect(page.getByRole('heading', { name: taskName })).toBeVisible();
 }

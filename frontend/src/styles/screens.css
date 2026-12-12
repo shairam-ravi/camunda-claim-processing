@@ -61,3 +61,15 @@
   .requests-table tr > * { display: block; padding: 0; border: none; }
   .requests-table .cell-action { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
+
+/* ---------- Task lists (5.2) ---------- */
+
+.task-queue { display: flex; flex-direction: column; gap: var(--space-6); }
+.task-group { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
+.task-group > .table-scroll, .task-group > .empty-state { align-self: stretch; }
+.group-title { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.task-queue .data-table tbody th a { font-weight: var(--weight-semibold); text-decoration: none; color: var(--color-ink); }
+.task-queue .data-table tbody th a:hover { color: var(--color-accent); text-decoration: underline; }
+.request-cell { display: inline-flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; }
+.cell-sub-inline { font-size: var(--text-sm); color: var(--color-muted); }
+.cell-muted { color: var(--color-muted); font-size: var(--text-md); white-space: nowrap; }

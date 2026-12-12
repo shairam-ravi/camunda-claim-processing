@@ -75,11 +75,11 @@ export function App() {
   } else if (route === '#/tasks/all') {
     title = <h1 className="page-title">All tasks</h1>;
     page = me.role === 'ADMIN'
-      ? <TaskList key={`all-${me.username}`} scope="all" />
+      ? <TaskList key={`all-${me.username}`} scope="all" me={me} />
       : <AdminsOnly />;
   } else {
     title = <h1 className="page-title">My tasks</h1>;
-    page = <TaskList key={`mine-${me.username}`} scope="mine" />;
+    page = <TaskList key={`mine-${me.username}`} scope="mine" me={me} />;
   }
 
   return (
