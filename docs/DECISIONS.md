@@ -122,7 +122,7 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
   - Recipients are de-duplicated: an admin who is also the assignee gets one notice.
   - `notify-sla-breach` also sets `claim.sla_breached` (R-7: "flagged as breached"). The outcome-approval SLA has no claim, so it refers to the request and flags nothing.
 - **`ref`** is the claim id for claim tasks, otherwise the request reference.
-- **Polling:** `GET /api/notifications?afterId=` returns the `X-User`'s rows with a higher id, oldest first, at most 100 per call. Step 7's act-as filter replaces the raw header.
+- **Polling:** `GET /api/notifications?afterId=` returns the `X-User`'s rows with a higher id, oldest first, at most 100 per call. Since step 7 the user is resolved through act-as (DEC-16).
 - **Known limit:** reassigning a task A → B → A doesn't notify A the second time, because `(A, TASK_ASSIGNED, task)` already exists. A already saw that task once; accepted for the MVP. Production: key assignment notices by the listener job key instead.
 - **Not in step 6:** marking notifications read (`read_at` stays null until the bell UI needs it), and auditing assignment changes under O-1 (still open; see DEC-16).
 
