@@ -26,7 +26,9 @@ CPT classes: `ClaimRequestProcessTest` (CRP), `ClaimVerificationProcessTest` (CV
 | R-5.3 | Record each decision, triaging admin approves the outcome, finalize | Task_recordDecision (MI), Task_approveOutcome, Task_finalizeRequest, Event_requestCompleted | CRP.recordsEachDecisionThenAwaitsOutcomeApproval, approvedOutcomeFinalizesRequest | record-decision, finalize-request | done (model) |
 | R-7 | User-task SLA breach notifies assignee and assigning admin; task stays open | Event_verificationSlaBreached, Event_reviewSlaBreached, Event_outcomeSlaBreached → notify tasks | CVP.verificationSlaBreachNotifiesButKeepsTask, reviewSlaBreachNotifiesButKeepsTask | notify-sla-breach | done (model) |
 | R-7.1 | Triage SLA breach notifies the admin group | Event_triageSlaBreached → Task_notifyOverdueTriage | CRP.triageSlaBreachNotifiesAdmins | notify-overdue-triage | done (model) |
-| R-1.x, R-6, U-1, O-1, O-2 | Intake, visibility, act-as, audit, idempotency | n/a (backend) | backend slice tests (steps 4–7) | | planned |
+| R-1.2 | Unparseable or zero-claim request still starts the process and reaches triage, flagged for review | n/a (backend): `claim_request.needs_review`, original file in `request_document` (DEC-11); same path as R-2 (Event_requestReceived → Task_triageClaims) | RequestIntakeServiceTest (step 4); CRP.emptyRoutesRejectsRequest covers the admin rejecting it | | planned |
+| R-1.3 | Duplicate email ignored; duplicate claim flagged | n/a (backend): unique `claim_request.source_message_id`, `claim.duplicate_of` | SchemaMigrationTest.sourceMessageIdUnique (done); RequestIntakeServiceTest (step 4) | | partly done |
+| R-1, R-1.1, R-1.4, R-6, U-1, O-1, O-2 | Intake, visibility, act-as, audit, idempotency | n/a (backend) | SchemaMigrationTest (idempotency keys, done); backend slice tests (steps 4–7) | | planned |
 
 "done (model)" means the process path is proven with a mocked worker, and the real worker comes in step 5 or 6.
 
@@ -54,3 +56,4 @@ CPT classes: `ClaimRequestProcessTest` (CRP), `ClaimVerificationProcessTest` (CV
 |---|---|---|
 | 2026-12-12 | all | Create mode: both processes and 3 DMNs generated test-first (25 CPT tests green), placeholder DI. Awaiting one-time lane layout in Desktop Modeler. |
 | 2026-12-12 | — | Lanes laid out by the user in Desktop Modeler (DI only). Lint 0 errors, 25 CPT tests green. Change mode from now on. |
+| 2026-12-12 | R-1.2, R-1.3 | Backend-only trace rows added for `needs_review`, `request_document` and duplicate handling (DEC-11). No BPMN change. |

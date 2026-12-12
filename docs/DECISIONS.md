@@ -56,6 +56,17 @@ Short records of why the system is built the way it is. Each entry says what was
 - **Decision:** `POST /api/dev/simulated-email` exists only in the `demo` profile and builds the same `IncomingRequest` that a mailbox adapter would.
 - **Production:** a Spring Integration Mail IMAP adapter calling `ingest`, and an SMTP `EmailSender`. The BPMN doesn't change.
 
+## DEC-11 Schema additions beyond the rev 3 data table
+These were added in Flyway V1 during step 3, and recorded here afterwards.
+- **`claim_request.needs_review`** (boolean, default false). Set by intake when a request can't be parsed or has zero claims (R-1.2). The request still starts the process and lands in triage. The flag lets the triage UI show "needs review" and lets the admin add claims by hand or reject the request. Without it, an empty request looks the same as one that hasn't been parsed yet.
+- **`request_document`** table holding the original email body or upload: filename, content type, size, SHA-256 and the content as `bytea`. Admins need the source file to triage an unparseable request (R-1.2), and it's the evidence behind every claim (O-1). It was in rev 2's data model but dropped from rev 3's table by mistake.
+  - **MVP:** content is stored inline in Postgres. Size is limited by the upload limit (R-1).
+  - **Production:** object storage (S3 or similar), with only the key and hash kept in the row.
+- Smaller columns also added in V1 for the same reasons:
+  - `claim_request.subject`, `approved_count` and `rejected_count`, plus the `AWAITING_APPROVAL` status (R-5.3).
+  - `claim.duplicate_of`, which flags duplicates without rejecting them (R-1.3).
+  - `app_user.display_name` and `email`, used by the logging email sender (R-4).
+
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**
   - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.

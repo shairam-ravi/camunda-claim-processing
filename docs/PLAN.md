@@ -111,11 +111,12 @@ The child **writes nothing to the database**. It only returns `decision`, `reaso
 ## Data (Postgres `claims` database, Flyway V1)
 | Table | Columns |
 |---|---|
-| `claim_request` | `reference_no`, `channel`, `sender`, `source_message_id` (unique), `status`, `process_instance_key`, `triaged_by` |
-| `claim` | Core generic fields; `attributes` JSONB (free-form in the MVP); `routing_mode`, `assignee`, `assigned_by`, `sla_breached`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `status` |
+| `claim_request` | `reference_no`, `channel`, `sender`, `subject`, `source_message_id` (unique), `status`, **`needs_review`** (R-1.2), `process_instance_key`, `triaged_by`, `approved_count`, `rejected_count` (DEC-11) |
+| `request_document` | Original email or upload: `filename`, `content_type`, `size_bytes`, `sha256`, `content` (bytea in the MVP) (DEC-11) |
+| `claim` | Core generic fields; `attributes` JSONB (free-form in the MVP); `routing_mode`, `assignee`, `assigned_by`, `sla_breached`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `status`, `duplicate_of` (R-1.3, DEC-11) |
 | `claim_type_def` | `code`, `default_sla`, `dmn_decision_id` (INSURANCE, EXPENSE, GENERIC) |
 | `claim_event` | Audit log; unique `(claim_id, type, job_key)` for idempotency. It records DECISION_RECORDED and DECISION_REVERTED. |
-| `app_user` | `username`, `role` (ADMIN/HANDLER), `active` |
+| `app_user` | `username`, `display_name`, `email`, `role` (ADMIN/HANDLER), `active` |
 | `notification` | `recipient`, `type`, `ref`, `task_key`, `message`, `created_at`, `read_at`; unique `(recipient, type, task_key)` |
 
 Process variables are IDs and routing fields only, plus the short `decision`/`reason`/`decidedBy` that a child returns.
