@@ -60,8 +60,31 @@ describe('TaskPage (R-3, R-6)', () => {
 
     vi.mocked(api.task).mockResolvedValue(detail('admin1'));
     rerender(<TaskPage key="again" taskKey={7} me={admin} users={users} settleDelayMs={1} />);
-    expect(await screen.findByText('Assignee: admin1')).toBeInTheDocument();
+    expect(await screen.findByText('Assignee: Avery Admin')).toBeInTheDocument(); // name, not user id
     expect(screen.getByText('Group: claims-admins')).toBeInTheDocument();
+  });
+
+  it('U-1: people are shown by name: the sender, and who decided each claim', async () => {
+    const d = detail('admin1', 'Task_approveOutcome');
+    d.claims[0] = { ...d.claims[0], status: 'DECIDED', decision: 'APPROVED', decidedBy: 'handler1' };
+    vi.mocked(api.task).mockResolvedValue(d);
+
+    render(<TaskPage taskKey={7} me={admin} users={users} settleDelayMs={1} />);
+
+    expect(await screen.findByText(/from Avery Admin via upload/)).toBeInTheDocument();
+    const row = screen.getByRole('row', { name: /CN-1/ });
+    expect(row).toHaveTextContent('Casey Handler');
+    expect(row).not.toHaveTextContent('handler1');
+  });
+
+  it('U-1: a sender who is not an app user, like an email address, is shown as is', async () => {
+    const d = detail(null);
+    d.request = { ...d.request, sender: 'claims@partner.example.com', channel: 'EMAIL' };
+    vi.mocked(api.task).mockResolvedValue(d);
+
+    render(<TaskPage taskKey={7} me={admin} users={users} settleDelayMs={1} />);
+
+    expect(await screen.findByText(/from claims@partner\.example\.com via email/)).toBeInTheDocument();
   });
 
   it('R-3, R-5.3: an admin step can only be reassigned to admins', async () => {
@@ -86,7 +109,8 @@ describe('TaskPage (R-3, R-6)', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Reassign to'), 'handler1');
     await userEvent.click(screen.getByRole('button', { name: 'Reassign' }));
 
-    expect(await screen.findByText('Assignee: handler1')).toBeInTheDocument();
+    expect(await screen.findByText('Assignee: Casey Handler')).toBeInTheDocument();
+    expect(screen.getByText('Reassigned to Casey Handler.')).toBeInTheDocument();
     expect(api.task).toHaveBeenCalledTimes(3);
   });
 });

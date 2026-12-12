@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, TASK, type ClaimView, type RouteInput, type TaskDetail, type User } from '../api';
 import { messageOf } from '../usePolling';
+import { displayName } from '../users';
 import { DecisionForm } from './DecisionForm';
 import { TriageForm } from './TriageForm';
 
@@ -92,11 +93,11 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     <section>
       <h1>{task.name}</h1>
       <p>
-        Request <strong>{request.referenceNo}</strong> from {request.sender} via {request.channel.toLowerCase()}
+        Request <strong>{request.referenceNo}</strong> from {displayName(users, request.sender)} via {request.channel.toLowerCase()}
         {request.subject && <> — “{request.subject}”</>} · status {request.status}
         {request.needsReview && <span className="flag"> needs review: the attachment could not be read (R-1.2)</span>}
       </p>
-      <p>Assignee: {task.assignee ?? 'unassigned'}</p>
+      <p>Assignee: {task.assignee ? displayName(users, task.assignee) : 'unassigned'}</p>
       {task.candidateGroups.length > 0 && <p>Group: {task.candidateGroups.join(', ')}</p>}
 
       <div className="actions">
@@ -114,7 +115,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
               ))}
             </select>
             <button type="button" disabled={busy || !reassignTo}
-              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${reassignTo}.`, false, reassignTo)}>
+              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${displayName(users, reassignTo)}.`, false, reassignTo)}>
               Reassign
             </button>
           </>
@@ -142,7 +143,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
 
       {task.elementId === TASK.APPROVE_OUTCOME && (
         <>
-          <ClaimTable claims={claims} />
+          <ClaimTable claims={claims} users={users} />
           {mine && (
             <button type="button" disabled={busy}
               onClick={() => complete({}, `Outcome approved for ${request.referenceNo}.`)}>
@@ -152,7 +153,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
         </>
       )}
 
-      {task.elementId !== TASK.TRIAGE && task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} />}
+      {task.elementId !== TASK.TRIAGE && task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} users={users} />}
     </section>
   );
 }
@@ -172,7 +173,7 @@ function ClaimCard({ claim }: { claim: ClaimView }) {
   );
 }
 
-function ClaimTable({ claims }: { claims: ClaimView[] }) {
+function ClaimTable({ claims, users }: { claims: ClaimView[]; users: User[] }) {
   return (
     <table>
       <thead>
@@ -187,7 +188,7 @@ function ClaimTable({ claims }: { claims: ClaimView[] }) {
             <td>{c.routingMode ?? ''}</td>
             <td>{c.status}</td>
             <td>{c.decision ?? ''}{c.decisionReason && <div className="note">{c.decisionReason}</div>}</td>
-            <td>{c.decidedBy ?? ''}</td>
+            <td>{displayName(users, c.decidedBy)}</td>
           </tr>
         ))}
       </tbody>

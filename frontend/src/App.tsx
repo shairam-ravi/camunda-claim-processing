@@ -5,6 +5,7 @@ import { RequestsPage } from './components/RequestsPage';
 import { TaskList } from './components/TaskList';
 import { TaskPage } from './components/TaskPage';
 import { UserSwitcher } from './components/UserSwitcher';
+import { UsersProvider } from './users';
 
 /** Hash routes: #/requests, #/tasks, #/all-tasks, #/task/<key>. */
 function useRoute(): string {
@@ -60,7 +61,7 @@ export function App() {
   );
 
   return (
-    <>
+    <UsersProvider value={users}>
       <header>
         <strong>Claims</strong>
         <nav>
@@ -73,6 +74,6 @@ export function App() {
         <UserSwitcher users={users} value={username} onChange={switchTo} />
       </header>
       <main>{page}</main>
-    </>
+    </UsersProvider>
   );
 }

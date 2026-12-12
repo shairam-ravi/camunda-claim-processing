@@ -1,9 +1,11 @@
 import { api } from '../api';
 import { usePolling } from '../usePolling';
+import { useDisplayName } from '../users';
 
 /** My tasks / All tasks (R-6), polled every 5 s. */
 export function TaskList({ scope, title }: { scope: 'mine' | 'all'; title: string }) {
   const { data: tasks, error } = usePolling(() => api.tasks(scope), [scope]);
+  const nameOf = useDisplayName();
 
   return (
     <section>
@@ -22,7 +24,7 @@ export function TaskList({ scope, title }: { scope: 'mine' | 'all'; title: strin
                 <td><a href={`#/task/${t.key}`}>{t.name}</a></td>
                 <td>{t.requestId}</td>
                 <td>{t.claimId ?? ''}</td>
-                <td>{t.assignee ?? '—'}</td>
+                <td>{t.assignee ? nameOf(t.assignee) : '—'}</td>
                 <td>{t.candidateGroups.length > 0 ? t.candidateGroups.join(', ') : '—'}</td>
                 <td>{t.createdAt ? new Date(t.createdAt).toLocaleString() : ''}</td>
               </tr>

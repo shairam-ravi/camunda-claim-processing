@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Task } from '../api';
+import type { Task, User } from '../api';
+import { UsersProvider } from '../users';
 
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>();
@@ -23,7 +24,11 @@ describe('TaskList (R-2, R-6)', () => {
       task(3, 'Verify claim', 'handler1', []),
     ]);
 
-    render(<TaskList scope="all" title="All tasks" />);
+    const users: User[] = [
+      { username: 'admin1', displayName: 'Avery Admin', role: 'ADMIN' },
+      { username: 'handler1', displayName: 'Casey Handler', role: 'HANDLER' },
+    ];
+    render(<UsersProvider value={users}><TaskList scope="all" title="All tasks" /></UsersProvider>);
 
     const headers = (await screen.findAllByRole('columnheader')).map((h) => h.textContent);
     expect(headers).toEqual(expect.arrayContaining(['Assignee', 'Group']));
@@ -33,8 +38,8 @@ describe('TaskList (R-2, R-6)', () => {
     const rows = screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
     expect(rows.map((r) => [r[assigneeCol], r[groupCol]])).toEqual([
       ['—', 'claims-admins'], // unassigned group task
-      ['admin1', 'claims-admins'], // claimed: keeps its group
-      ['handler1', '—'], // assigned directly, no group
+      ['Avery Admin', 'claims-admins'], // claimed: keeps its group; shown by name, not user id
+      ['Casey Handler', '—'], // assigned directly, no group
     ]);
   });
 });

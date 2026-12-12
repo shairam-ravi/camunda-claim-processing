@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { api, type User } from '../api';
 import { SAMPLE_EMAIL_CSV } from '../samples';
 import { messageOf, usePolling } from '../usePolling';
+import { useDisplayName } from '../users';
 
 const OPEN = new Set(['RECEIVED', 'TRIAGE', 'IN_VERIFICATION', 'AWAITING_APPROVAL']);
 
 /** Requests: upload (R-1), simulated email (DEC-9), the recent list, and cancel for admins (R-3.3). */
 export function RequestsPage({ me }: { me: User }) {
   const { data: requests, error, reload } = usePolling(() => api.requests(), [me.username]);
+  const nameOf = useDisplayName();
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,7 +75,7 @@ export function RequestsPage({ me }: { me: User }) {
               <td>{r.referenceNo}{r.needsReview && <div className="flag">needs review</div>}</td>
               <td>{new Date(r.receivedAt).toLocaleString()}</td>
               <td>{r.channel}</td>
-              <td>{r.sender}</td>
+              <td>{nameOf(r.sender)}</td>
               <td>{r.claimCount}</td>
               <td><span className={`status ${r.status.toLowerCase()}`}>{r.status}</span></td>
               <td>{r.approvedCount !== null ? `${r.approvedCount} approved, ${r.rejectedCount} rejected` : ''}</td>
