@@ -31,7 +31,7 @@ test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> c
   await actAs(page, 'admin1');
   await page.getByLabel('CSV file').setInputFiles({ name: 'smoke.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.getByRole('button', { name: 'Upload' }).click();
-  const uploaded = page.getByText(/^Uploaded: REQ-\S+ with 1 claim\(s\)\.$/);
+  const uploaded = page.getByText(/^Uploaded REQ-\S+ with 1 claim\.$/);
   await expect(uploaded).toBeVisible();
   const ref = /REQ-\S+/.exec((await uploaded.textContent())!)![0];
 
@@ -60,6 +60,6 @@ test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> c
   // The request is completed, with the outcome counted.
   await mainNav(page).getByRole('link', { name: /^Requests/ }).click();
   const row = page.getByRole('row').filter({ hasText: ref });
-  await expect(row).toContainText('COMPLETED');
+  await expect(row).toContainText('Completed');
   await expect(row).toContainText('1 approved, 0 rejected');
 });
