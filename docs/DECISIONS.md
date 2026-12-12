@@ -77,7 +77,7 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 
   The problems are returned in the response and logged.
 - **Upload limit:** 5 MB per file, CSV only (by `.csv` extension). Anything else is a 400 problem response. Spring's multipart limits are set higher (10/25 MB) so the controller, not the servlet container, gives the error.
-- **Uploader:** taken from `X-User`, or `anonymous` when that header is absent, until step 7 resolves the act-as user properly (U-1).
+- **Uploader:** the acting user, resolved through act-as (DEC-16). Any active user may upload; a missing or unknown `X-User` is a 401 and nothing is stored. (Until step 7 it was the raw header, or `anonymous`.)
 - **Residual risk of DEC-8:** the process is started inside the transaction. If the commit itself fails after a successful start, a process instance exists without a saved request. The workers must treat an unknown `requestId` as a no-op, which is covered in step 5. Production uses the outbox instead (DEC-8).
 - **Demo duplicates:** re-sending the sample CSV under a new Message-ID creates a new request, with its claims flagged `duplicate_of` the earlier ones (R-1.3). A repeated Message-ID creates nothing.
 
@@ -127,7 +127,7 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 - **Not in step 6:** marking notifications read (`read_at` stays null until the bell UI needs it), and auditing assignment changes under O-1 (still open; see DEC-16).
 
 ## DEC-16 Tasks facade and act-as details (step 7)
-- **Act-as (DEC-5 made concrete):** a `CurrentUser` controller parameter is resolved from `X-User` against active `app_user` rows. A missing or unknown user is **401**; admin-only actions call `requireAdmin()` and get **403**. The polling endpoint uses it too. Upload (`POST /api/requests`) still reads the raw header as the sender, as built in step 4.
+- **Act-as (DEC-5 made concrete):** a `CurrentUser` controller parameter is resolved from `X-User` against active `app_user` rows. A missing or unknown user is **401**; admin-only actions call `requireAdmin()` and get **403**. The polling and upload endpoints use it too; the uploader is the acting user (DEC-12).
 - **Engine access** goes through `TaskEngine` (`CamundaTaskEngine` in production, a mock in service tests). Camunda errors map to 404 / 409 / 503. Task lists come from Camunda's user-task search plus each task's `requestId` / `claimId` variables (one variable search per task: fine at demo volume; production would add paging or keep the link in Postgres).
 - **Visibility (R-6, DEC-7):** My tasks = tasks assigned to me, plus, for admins, unassigned `claims-admins` tasks. All tasks = every open task, admins only. Task detail returns the request and all its claims (with each type's default SLA, for the triage form); handlers can open only their own tasks.
 - **Claim and reassign:** admins claim unassigned group tasks (409 if someone else holds it; claiming your own is a no-op). Only admins reassign, and only to an active handler or admin (R-3.1). Reassigning a verification task updates `claim.assignee`. Both go through `TaskService.changeAssignee`, the single place an assignment changes.

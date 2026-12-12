@@ -1,5 +1,6 @@
 package com.claimprocessing.intake;
 
+import com.claimprocessing.actas.CurrentUser;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -7,7 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,9 +29,8 @@ public class IntakeController {
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<IntakeResult> upload(
-      @RequestParam("file") MultipartFile file,
-      // U-1 act-as header (DEC-5); step 7 replaces this with the resolved current user.
-      @RequestHeader(value = "X-User", required = false) String actingUser) throws IOException {
+      // U-1: any active user may upload; the acting user is the sender, and the receipt's audit actor.
+      CurrentUser user, @RequestParam("file") MultipartFile file) throws IOException {
     if (file.isEmpty()) {
       throw new InvalidUploadException("The uploaded file is empty");
     }
@@ -44,8 +43,7 @@ public class IntakeController {
     }
 
     var doc = new IncomingDocument(name, file.getContentType(), file.getBytes());
-    String sender = actingUser == null || actingUser.isBlank() ? "anonymous" : actingUser;
-    var result = intake.ingest(IncomingRequest.upload(sender, List.of(doc)));
+    var result = intake.ingest(IncomingRequest.upload(user.username(), List.of(doc)));
     return ResponseEntity.status(HttpStatus.CREATED).body(result);
   }
 }
