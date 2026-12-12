@@ -67,6 +67,20 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
   - `claim.duplicate_of`, which flags duplicates without rejecting them (R-1.3).
   - `app_user.display_name` and `email`, used by the logging email sender (R-4).
 
+## DEC-12 Intake details (step 4)
+- **Request reference** is `REQ-yyyyMMdd-XXXXXX`: a UTC date plus 6 characters from an alphabet without 0/O/1/I. It is the process variable `requestId` and the correlation key for `RequestCancelled`. Workers look requests up by it, so no database id leaks into Camunda (D-4).
+- **When `needs_review` is set (R-1.2):**
+  - the file is unparseable;
+  - no claims were found;
+  - some rows were skipped (the valid rows are kept);
+  - an email has no CSV attachment.
+
+  The problems are returned in the response and logged.
+- **Upload limit:** 5 MB per file, CSV only (by `.csv` extension). Anything else is a 400 problem response. Spring's multipart limits are set higher (10/25 MB) so the controller, not the servlet container, gives the error.
+- **Uploader:** taken from `X-User`, or `anonymous` when that header is absent, until step 7 resolves the act-as user properly (U-1).
+- **Residual risk of DEC-8:** the process is started inside the transaction. If the commit itself fails after a successful start, a process instance exists without a saved request. The workers must treat an unknown `requestId` as a no-op, which is covered in step 5. Production uses the outbox instead (DEC-8).
+- **Demo duplicates:** re-sending the sample CSV under a new Message-ID creates a new request, with its claims flagged `duplicate_of` the earlier ones (R-1.3). A repeated Message-ID creates nothing.
+
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**
   - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.
