@@ -7,3 +7,8 @@ dist/
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Local credentials (copy infra/.env.example). Never commit.
+.env
+*.env
+!.env.example

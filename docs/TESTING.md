@@ -104,7 +104,7 @@ CPT runs log this line at ERROR from the Camunda container (logger `tc.camunda`)
 ## Commands
 - `./mvnw test` in `backend/`. Needs Docker for CPT and Postgres.
 - `node .claude/skills/bpmn-modeler/scripts/lint.mjs`
-- `npm test` and `npx playwright test` in `frontend/`. Playwright needs `docker compose -f infra/docker-compose.yml up -d` first, and `npx playwright install chromium` once.
+- `npm test` and `npx playwright test` in `frontend/`. Playwright needs `infra/.env` (from `infra/.env.example`) and `docker compose -f infra/docker-compose.yml up -d` first, and `npx playwright install chromium` once.
 - **Smoke test stability:** run it repeatedly with `npx playwright test --repeat-each=5`. A failure that waits on a task or a decision usually means a lost job; look for `Failed to activate jobs` in the backend output (DEC-18).
   - Playwright's output does **not** include the backend's log. To read it, start the backend yourself with its output sent to a file; the test then reuses it.
   - **Windows:** stopping `mvnw spring-boot:run` can leave its Java process running on port 8081. The next run then reuses that dying server and fails with "Can't reach the backend: Bad Gateway". Before a run, check that port 8081 is free (`netstat -ano | findstr :8081`), and stop a leftover Java process.

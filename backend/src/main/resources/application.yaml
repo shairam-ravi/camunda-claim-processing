@@ -1,8 +1,11 @@
-# Local demo against infra/docker-compose.yml. Credentials here are the compose demo values only;
-# never put real secrets in this file (CLAUDE.md).
+# Local demo against infra/docker-compose.yml. No credentials in this file: the database password
+# comes from infra/.env (copy infra/.env.example; never commit .env) or the environment.
 spring:
   application:
     name: claims
+  config:
+    # Run from backend/ (mvnw, Playwright). Optional: tests use Testcontainers and need no .env.
+    import: optional:file:../infra/.env[.properties]
   datasource:
     url: jdbc:postgresql://localhost:5432/claims
     username: claims

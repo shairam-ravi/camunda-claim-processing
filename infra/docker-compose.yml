@@ -2,6 +2,7 @@
 # plus the app's own database in the same Postgres. Not for production.
 #   docker compose -f infra/docker-compose.yml up -d
 #   Operate/Tasklist UI + REST API: http://localhost:8080  (user "demo", password CAMUNDA_DEMO_PASSWORD)
+# Credentials come from infra/.env (copy infra/.env.example; never commit .env).
 #   gRPC: localhost:26500   management/health: http://localhost:9600/actuator/health
 name: claim-processing
 
@@ -11,12 +12,14 @@ services:
     container_name: claims-postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD} # local demo only
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in infra/.env (see infra/.env.example)}
+      CAMUNDA_DB_PASSWORD: ${CAMUNDA_DB_PASSWORD:?set it in infra/.env}
+      CLAIMS_DB_PASSWORD: ${CLAIMS_DB_PASSWORD:?set it in infra/.env}
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d claims"]
       interval: 2s
@@ -40,6 +43,9 @@ services:
     volumes:
       - camunda-data:/usr/local/camunda/data
       - ./camunda/application.yaml:/usr/local/camunda/config/application.yaml:ro
+    environment:
+      CAMUNDA_DB_PASSWORD: ${CAMUNDA_DB_PASSWORD:?set it in infra/.env}
+      CAMUNDA_DEMO_PASSWORD: ${CAMUNDA_DEMO_PASSWORD:?set it in infra/.env}
     mem_limit: 1536m
     restart: on-failure
     depends_on:

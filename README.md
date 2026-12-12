@@ -11,6 +11,16 @@ after its decisions are recorded reverts them (compensation).
 
 Needs Docker, Java 21 and Node 20+.
 
+**Credentials first.** No passwords are committed. Copy the example file and replace every value
+with your own throwaway local passwords:
+
+```bash
+cp infra/.env.example infra/.env      # git-ignored; never commit it
+```
+
+Docker Compose and the backend both read `infra/.env`. The example values are placeholders: don't
+use them, and don't reuse passwords you use anywhere else.
+
 ```bash
 docker compose -f infra/docker-compose.yml up -d          # Postgres + Camunda (Operate/Tasklist on :8080)
 cd backend  && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # API on :8081
@@ -21,7 +31,7 @@ The `demo` profile enables the simulated-email endpoint. There is no login: pick
 **Acting as** (top right). Admins: `admin1`, `admin2`. Handlers: `handler1`, `handler2`, `handler3`.
 
 Camunda Operate (http://localhost:8080/operate) shows the process instances, incidents and the
-compensation path. Camunda Tasklist shows the same tasks, but complete them in this app, not there:
+compensation path. Log in as `demo` with your `CAMUNDA_DEMO_PASSWORD`. Camunda Tasklist shows the same tasks, but complete them in this app, not there:
 Tasklist bypasses the backend, so routes and decisions would not be saved.
 
 ## Demo script (about 10 minutes)
