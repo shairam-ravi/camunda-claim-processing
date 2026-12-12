@@ -59,7 +59,7 @@ test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> c
   // The admin who triaged approves the outcome (R-5.3).
   await actAs(page, 'admin1');
   await openMyTask(page, ref, 'Approve request outcome');
-  await expect(page.getByRole('row').filter({ hasText: claimNumber })).toContainText('APPROVED');
+  await expect(page.getByRole('row').filter({ hasText: claimNumber })).toContainText('Approved');
   await page.getByRole('button', { name: 'Approve outcome' }).click();
   await expect(page.getByText(`Outcome approved for ${ref}.`)).toBeVisible();
 

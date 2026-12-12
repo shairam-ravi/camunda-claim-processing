@@ -168,3 +168,26 @@
 @media (max-width: 900px) {
   .decision-layout { grid-template-columns: 1fr; }
 }
+
+/* ---------- Approve outcome (5.5) ---------- */
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.tile { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.tile-label { font-size: var(--text-sm); color: var(--color-muted); }
+.tile-value { font-size: var(--text-xl); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.data-table .cell-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.action-bar {
+  display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); align-items: center;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface);
+}
+.revert-warning { margin: 0; display: flex; gap: var(--space-2); align-items: flex-start; color: var(--color-ink-2); }
+.revert-warning svg { flex: none; color: var(--status-danger-fg); margin-top: 2px; }
+.action-bar-buttons { display: flex; gap: var(--space-3); }
+.action-bar .footnote { grid-column: 1 / -1; }
+
+@media (max-width: 900px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .action-bar { grid-template-columns: 1fr; }
+}

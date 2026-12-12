@@ -103,7 +103,7 @@ describe('TaskPage (R-3, R-6)', () => {
 
     show();
 
-    expect(await screen.findByText(/from Avery Admin via upload/)).toBeInTheDocument();
+    expect(await screen.findByText(/uploaded by Avery Admin/)).toBeInTheDocument();
     const row = screen.getByRole('row', { name: /CN-1/ });
     expect(row).toHaveTextContent('Casey Handler');
     expect(row).not.toHaveTextContent('handler1');
@@ -227,5 +227,13 @@ describe('TaskPage (R-3, R-6)', () => {
     );
     const heading = await screen.findByRole('heading', { level: 1 });
     await waitFor(() => expect(heading.closest('header')).toHaveTextContent(/SLA breached/));
+  });
+
+  it('UI-SPEC 6: a failed claim shows a banner, with people by name', async () => {
+    vi.mocked(api.task).mockResolvedValue(detail(null));
+    vi.mocked(api.claimTask).mockRejectedValue(new ApiError(409, 'Task 7 is already assigned to admin2'));
+    show(admin, [...users, admin2]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Claim task' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Task 7 is already assigned to Blake Admin');
   });
 });

@@ -214,6 +214,13 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - In the Request panel, other claims show their assignee, "Rules" for an Auto route, or "Not routed" for a cancelled claim, plus an SLA badge from `slaBreached`. Decisions aren't shown, because none is stored before every verification has finished.
     - The SLA banner gives the breach time only when the viewer has the matching SLA_BREACH notification.
     - After submitting, a toast says "Approval submitted for CN-…" (or "Rejection"), and the page returns to My tasks.
+  - **Approve outcome (slice 7):**
+    - "Decided by" shows "Rules" for `system`. The second line says "SLA breached" for a decided claim with `slaBreached`, or "After rules were inconclusive" for an Auto route that a person decided.
+    - Claims that weren't routed at triage are left out of the table and listed in one muted line.
+    - The revert count is the number of recorded decisions, and one decision reads "reverts the 1 recorded decision". Otherwise the wording is the spec's.
+    - The footnote says "Approving completes the request and records the outcome counts." The spec's version promised the sender would be told, which the system never does.
+    - Cancel uses the existing cancel endpoint. The toast says decisions are reverted once the process has finished, because compensation runs asynchronously.
+    - A failed claim or reassign now shows a banner on every task page. Since slice 5, the new pages had shown nothing.
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.
