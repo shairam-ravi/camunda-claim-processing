@@ -98,17 +98,6 @@ a:hover { color: var(--color-accent-hover); }
   background: var(--badge-alert); color: var(--color-surface);
   font-size: var(--text-xs); font-weight: var(--weight-semibold); line-height: 18px;
 }
-.bell-list {
-  position: absolute; right: 0; top: calc(var(--control-height) + var(--space-2)); z-index: 10;
-  width: 440px; max-width: calc(100vw - var(--space-8)); max-height: 28rem; overflow: auto;
-  list-style: none; margin: 0; padding: 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border); border-radius: var(--radius-xl);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 14%, transparent);
-}
-.bell-list li { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-divider); font-size: var(--text-md); }
-.bell-list li.unread { background: var(--color-accent-tint); }
-.bell-list small { display: block; color: var(--color-muted); }
 
 /* ---------- Base elements (until each screen gets its own slice) ---------- */
 

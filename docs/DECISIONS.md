@@ -221,6 +221,10 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - The footnote says "Approving completes the request and records the outcome counts." The spec's version promised the sender would be told, which the system never does.
     - Cancel uses the existing cancel endpoint. The toast says decisions are reverted once the process has finished, because compensation runs asynchronously.
     - A failed claim or reassign now shows a banner on every task page. Since slice 5, the new pages had shown nothing.
+  - **Notifications panel (slice 8):**
+    - Read state is stored in the browser as "read up to id N" plus the ids read since, under `claims.readNotifications.<user>`. Opening the panel no longer marks anything read: clicking an item or "Mark all read" does. The old "highest id seen" value becomes the starting point, so nothing read before shows as unread again.
+    - Titles come from the type: "New task for your group" (no group name, because the notification doesn't carry one), "Assigned to you", "SLA breached", "Triage overdue". The second line is the API message plus the request reference.
+    - The SLA tab shows SLA_BREACH and TRIAGE_OVERDUE. The panel lists the 50 most recent; "See all notifications" isn't built (DEC-21).
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.

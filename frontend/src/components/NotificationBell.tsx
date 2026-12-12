@@ -1,16 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Notification } from '../api';
+import { relativeDay, timeOfDay } from '../format';
 import { useLive } from '../live';
-
-const seenKey = (username: string) => `claims.seenNotification.${username}`;
+import { MonoId } from './ui';
 
 /**
- * R-4: in-app notifications, from the shell's polled list (DEC-6). "Unread" is kept in the
- * browser (the highest id seen), because marking read on the server is not in the MVP.
+ * Read state is kept in the browser, because the API has no mark-read endpoint (DEC-17, DEC-21):
+ * everything up to {@code upTo} is read, plus the ids clicked since. Mark all read moves
+ * {@code upTo}. The old bell stored only the highest id seen; that value becomes {@code upTo}.
+ */
+interface ReadState { upTo: number; ids: number[] }
+
+const readKey = (username: string) => `claims.readNotifications.${username}`;
+const legacySeenKey = (username: string) => `claims.seenNotification.${username}`;
+
+function loadReadState(username: string): ReadState {
+  try {
+    const stored = localStorage.getItem(readKey(username));
+    if (stored) return JSON.parse(stored) as ReadState;
+  } catch {
+    // unreadable: start again from the old marker
+  }
+  return { upTo: Number(localStorage.getItem(legacySeenKey(username)) ?? 0), ids: [] };
+}
+
+const TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'unread', label: 'Unread' },
+  { id: 'sla', label: 'SLA' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+const SLA_TYPES = new Set(['SLA_BREACH', 'TRIAGE_OVERDUE']);
+
+/** Title and tone per notification type (UI-SPEC 5.6). */
+const KINDS: Record<string, { title: string; tone: 'info' | 'neutral' | 'danger' | 'warn' }> = {
+  TASK_CREATED: { title: 'New task for your group', tone: 'info' },
+  TASK_ASSIGNED: { title: 'Assigned to you', tone: 'neutral' },
+  SLA_BREACH: { title: 'SLA breached', tone: 'danger' },
+  TRIAGE_OVERDUE: { title: 'Triage overdue', tone: 'warn' },
+};
+
+/** How many of the most recent notifications the panel lists. */
+const SHOWN = 50;
+
+/**
+ * R-4, UI-SPEC 5.6: the bell and its panel, from the shell's polled notifications (DEC-6).
+ * Clicking an item opens its task and marks it read; Mark all read marks the rest.
  */
 export function NotificationBell({ username }: { username: string }) {
   const { notifications: items } = useLive();
-  const [seen, setSeen] = useState<number>(() => Number(localStorage.getItem(seenKey(username)) ?? 0));
+  const [read, setRead] = useState<ReadState>(() => loadReadState(username));
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<TabId>('all');
 
   // Close on Escape or on a click outside the bell, like any dropdown.
   const root = useRef<HTMLDivElement>(null);
@@ -30,35 +72,87 @@ export function NotificationBell({ username }: { username: string }) {
     };
   }, [open]);
 
-  const unread = items.filter((n) => n.id > seen).length;
-
-  const toggle = () => {
-    if (!open && items.length > 0) {
-      const top = items[items.length - 1].id;
-      localStorage.setItem(seenKey(username), String(top));
-      setTimeout(() => setSeen(top), 0);
-    }
-    setOpen(!open);
+  const save = (next: ReadState) => {
+    localStorage.setItem(readKey(username), JSON.stringify(next));
+    setRead(next);
   };
+  const isUnread = (n: Notification) => n.id > read.upTo && !read.ids.includes(n.id);
+  const markRead = (n: Notification) => {
+    if (isUnread(n)) save({ ...read, ids: [...read.ids, n.id] });
+  };
+  const markAllRead = () => save({ upTo: Math.max(read.upTo, ...items.map((n) => n.id)), ids: [] });
+
+  const unread = items.filter(isUnread).length;
+  const newestFirst = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+  const shown = newestFirst
+    .filter((n) => tab === 'all' || (tab === 'unread' ? isUnread(n) : SLA_TYPES.has(n.type)))
+    .slice(0, SHOWN);
+
+  const days: { day: string; items: Notification[] }[] = [];
+  for (const n of shown) {
+    const day = relativeDay(n.createdAt);
+    if (days.length === 0 || days[days.length - 1].day !== day) days.push({ day, items: [] });
+    days[days.length - 1].items.push(n);
+  }
 
   return (
     <div className="bell" ref={root}>
-      <button type="button" className="bell-button" onClick={toggle} aria-label={`Notifications, ${unread} unread`}>
+      <button type="button" className="bell-button" onClick={() => setOpen(!open)} aria-expanded={open}
+        aria-label={`Notifications, ${unread} unread`}>
         <BellIcon />
         {unread > 0 && <span className="bell-dot" aria-hidden="true">{unread}</span>}
       </button>
       {open && (
-        <ul className="bell-list">
-          {items.length === 0 && <li className="note">No notifications</li>}
-          {[...items].reverse().slice(0, 30).map((n) => (
-            <li key={n.id} className={n.id > seen ? 'unread' : undefined}>
-              {n.taskKey !== null
-                ? <a href={`#/task/${n.taskKey}`} onClick={() => setOpen(false)}>{n.message}</a>
-                : n.message}
-              <small>{new Date(n.createdAt).toLocaleString()}</small>
-            </li>
-          ))}
-        </ul>
+        <div className="notif-panel" role="region" aria-labelledby="notif-title">
+          <div className="notif-head">
+            <h2 id="notif-title" className="notif-heading">Notifications</h2>
+            <button type="button" className="btn btn--ghost btn--small" disabled={unread === 0} onClick={markAllRead}>
+              Mark all read
+            </button>
+          </div>
+          <div className="notif-tabs" role="group" aria-label="Show">
+            {TABS.map((t) => (
+              <button key={t.id} type="button" className="filter-pill" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="notif-body">
+            {shown.length === 0 && (
+              <p className="notif-empty">{tab === 'sla' ? 'No SLA alerts.' : "You're all caught up."}</p>
+            )}
+            {days.map(({ day, items: dayItems }) => (
+              <section key={day} className="notif-day">
+                <h3 className="notif-day-title">{day}</h3>
+                <ul className="notif-list">
+                  {dayItems.map((n) => {
+                    const kind = KINDS[n.type] ?? { title: n.type, tone: 'neutral' as const };
+                    const content = (
+                      <>
+                        <span className="notif-icon" data-tone={kind.tone} aria-hidden="true"><TypeIcon type={n.type} /></span>
+                        <span className="notif-text">
+                          <span className="notif-title">{kind.title}</span>
+                          <span className="notif-line">{n.message} · <MonoId value={n.ref} /></span>
+                        </span>
+                        <span className="notif-time">{timeOfDay(n.createdAt)}</span>
+                        {isUnread(n) && <span className="notif-dot"><span className="visually-hidden">Unread</span></span>}
+                      </>
+                    );
+                    return (
+                      <li key={n.id} className={isUnread(n) ? 'notif-item is-unread' : 'notif-item'}>
+                        {n.taskKey !== null ? (
+                          <a href={`#/task/${n.taskKey}`} onClick={() => { markRead(n); setOpen(false); }}>{content}</a>
+                        ) : (
+                          <button type="button" onClick={() => markRead(n)}>{content}</button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -72,4 +166,16 @@ function BellIcon() {
       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
     </svg>
   );
+}
+
+function TypeIcon({ type }: { type: string }) {
+  const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2,
+    strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  if (type === 'SLA_BREACH' || type === 'TRIAGE_OVERDUE') {
+    return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+  }
+  if (type === 'TASK_ASSIGNED') {
+    return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>;
+  }
+  return <svg {...common}><circle cx="9" cy="8" r="3.5" /><circle cx="17" cy="9" r="2.5" /><path d="M2 20a7 7 0 0 1 14 0M15 20a5 5 0 0 1 7-4.5" /></svg>;
 }
