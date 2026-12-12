@@ -3,8 +3,11 @@ import type { ClaimView, RouteInput } from './api';
 // Triage form rules (R-3). The backend validates the same rules (TriageService); checking them
 // here too gives the admin immediate feedback.
 
-/** SKIP = not routed: the claim is cancelled. Routing nothing rejects the request (R-3.2). */
-export type Mode = 'AUTO' | 'MANUAL' | 'SKIP';
+/**
+ * The Route-to value besides a username: the rules decide. Every claim is routed (R-3); the only
+ * way to route none is to reject the whole request (R-3.2, DEC-20).
+ */
+export const AUTO = 'AUTO';
 
 /** The admin enters an SLA as a number and a unit; the ISO-8601 duration is built from them (R-7). */
 export type SlaUnit = 'MINUTES' | 'HOURS' | 'DAYS';
@@ -17,18 +20,20 @@ export const SLA_UNITS: { value: SlaUnit; label: string }[] = [
 
 export interface RouteDraft {
   claimId: number;
-  mode: Mode;
-  assignee: string;
+  /** AUTO, or the username of the person who verifies the claim (a MANUAL route). */
+  route: string;
   /** Empty: the claim type's default SLA applies. */
   slaAmount: string;
   slaUnit: SlaUnit;
 }
 
-/** One draft per open claim: AUTO, no assignee, type default SLA. */
+export const isPerson = (route: string) => route !== AUTO;
+
+/** One draft per open claim: Auto (rules), type default SLA. */
 export function initialDrafts(claims: ClaimView[]): RouteDraft[] {
   return claims
     .filter((c) => c.status === 'RECEIVED')
-    .map((c) => ({ claimId: c.id, mode: 'AUTO', assignee: '', slaAmount: '', slaUnit: 'HOURS' }));
+    .map((c) => ({ claimId: c.id, route: AUTO, slaAmount: '', slaUnit: 'HOURS' }));
 }
 
 const WHOLE_NUMBER = /^[1-9]\d{0,5}$/;
@@ -37,14 +42,18 @@ const WHOLE_NUMBER = /^[1-9]\d{0,5}$/;
 export function validateDrafts(drafts: RouteDraft[]): Record<number, string> {
   const errors: Record<number, string> = {};
   for (const d of drafts) {
-    if (d.mode === 'SKIP') continue;
-    if (d.mode === 'MANUAL' && !d.assignee.trim()) {
-      errors[d.claimId] = 'Choose who verifies this claim';
-    } else if (d.slaAmount.trim() && !WHOLE_NUMBER.test(d.slaAmount.trim())) {
+    if (d.slaAmount.trim() && !WHOLE_NUMBER.test(d.slaAmount.trim())) {
       errors[d.claimId] = 'Enter the SLA as a whole number above zero';
     }
   }
   return errors;
+}
+
+/** Why Complete triage can't be pressed yet, or null when it can. */
+export function completeBlocker(drafts: RouteDraft[]): string | null {
+  if (drafts.length === 0) return 'This request has no claims to route. Use Reject whole request.';
+  if (Object.keys(validateDrafts(drafts)).length > 0) return 'Fix the SLA marked below.';
+  return null;
 }
 
 /** "8" + HOURS -> "PT8H"; "2" + DAYS -> "P2D". */
@@ -53,16 +62,38 @@ export function toIsoDuration(amount: string, unit: SlaUnit): string {
   return unit === 'DAYS' ? `P${n}D` : unit === 'HOURS' ? `PT${n}H` : `PT${n}M`;
 }
 
-/** The routes to send: skipped claims left out, AUTO without assignee, blank SLA omitted (type default). */
+/** One route per claim: a person as MANUAL, blank SLA omitted (type default). */
 export function toRoutes(drafts: RouteDraft[]): RouteInput[] {
   return drafts
-    .filter((d) => d.mode !== 'SKIP')
     .map((d) => {
-      const route: RouteInput = { claimId: d.claimId, mode: d.mode as 'AUTO' | 'MANUAL' };
-      if (d.mode === 'MANUAL') route.assignee = d.assignee.trim();
+      const route: RouteInput = isPerson(d.route)
+        ? { claimId: d.claimId, mode: 'MANUAL', assignee: d.route }
+        : { claimId: d.claimId, mode: 'AUTO' };
       if (d.slaAmount.trim()) route.slaDuration = toIsoDuration(d.slaAmount, d.slaUnit);
       return route;
     });
+}
+
+/** "2 to rules, 3 to people · Casey Handler 2, Drew Handler 1 will be notified" */
+export function summarize(drafts: RouteDraft[], nameOf: (username: string) => string): string {
+  const auto = drafts.filter((d) => d.route === AUTO).length;
+  const perPerson = new Map<string, number>();
+  for (const d of drafts) if (isPerson(d.route)) perPerson.set(d.route, (perPerson.get(d.route) ?? 0) + 1);
+  const people = [...perPerson.values()].reduce((a, b) => a + b, 0);
+
+  const counts = [
+    auto > 0 && `${auto} to rules`,
+    people > 0 && `${people} to people`,
+  ].filter(Boolean).join(', ');
+  if (perPerson.size === 0) return counts;
+  const notified = [...perPerson].map(([u, n]) => `${nameOf(u)} ${n}`).join(', ');
+  return `${counts} · ${notified} will be notified`;
+}
+
+/** Triage 400s about one claim start with "Claim <id>" (TriageService); others return null. */
+export function parseClaimError(message: string): { claimId: number; text: string } | null {
+  const m = /^Claim (\d+)(?::\s*|\s+)(.+)$/s.exec(message);
+  return m ? { claimId: Number(m[1]), text: m[2] } : null;
 }
 
 const ISO_PARTS = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;

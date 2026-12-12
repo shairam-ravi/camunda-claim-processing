@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
-import { api, ApiError, TASK, type ClaimView, type RouteInput, type TaskDetail, type User } from '../api';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, ApiError, TASK, type TaskDetail, type User } from '../api';
 import { messageOf } from '../usePolling';
-import { displayName } from '../users';
-import { DecisionForm } from './DecisionForm';
-import { TriageForm } from './TriageForm';
+import { displayName, withDisplayNames } from '../users';
+import { DecisionPage } from './DecisionPage';
+import { OutcomePage } from './OutcomePage';
+import { TriagePage } from './TriagePage';
+import { ErrorBanner, Skeleton, useToast } from './ui';
 
 /**
- * One task: claim it (admins, triage), reassign it (admins), and complete it with the form its
- * kind needs (R-3 triage, R-5.2 verify/review, R-3.2 approve outcome).
+ * One task: loads it, claims or reassigns it (admins), and shows the page for its kind:
+ * triage (R-3), verify or manual review (R-5.1, R-5.2), approve outcome (R-5.3).
  */
 export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
   taskKey: number;
@@ -17,14 +19,14 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
   settleDelayMs?: number;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<{ status?: number; message: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [reassignTo, setReassignTo] = useState('');
+  const toast = useToast();
 
   const load = () =>
-    api.task(taskKey).then((d) => { setDetail(d); setError(null); }).catch((e) => setError(messageOf(e)));
+    api.task(taskKey).then((d) => { setDetail(d); setError(null); })
+      .catch((e) => setError({ status: e instanceof ApiError ? e.status : undefined, message: messageOf(e) }));
 
   useEffect(() => { void load(); }, [taskKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -50,148 +52,54 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     }
   };
 
-  const act = async (action: () => Promise<unknown>, success: string, finished = false, expectAssignee?: string) => {
+  /** Claim or reassign, then wait for Camunda search to show the new assignee. */
+  const assign = async (action: () => Promise<unknown>, success: string, assignee: string) => {
     setBusy(true);
-    setMessage(null);
+    setActionError(null);
     try {
       await action();
-      setMessage(success);
-      if (finished) setDone(true);
-      else if (expectAssignee) await loadUntilAssignee(expectAssignee);
-      else await load();
+      toast.show(success);
+      await loadUntilAssignee(assignee);
     } catch (e) {
-      setMessage(`Failed: ${messageOf(e)}`);
+      setActionError(withDisplayNames(messageOf(e), users));
     } finally {
       setBusy(false);
     }
   };
 
-  if (error) return <section><h1>Task</h1><p className="error">{error}</p><a href="#/tasks">Back to my tasks</a></section>;
-  if (!detail) return <p>Loading…</p>;
-
-  const { task, request, claims } = detail;
-  const mine = task.assignee === me.username;
-  const isAdmin = me.role === 'ADMIN';
-  // Triage, manual review and outcome approval are admin steps (R-3, R-5.1, R-5.3).
-  const adminStep = task.elementId !== TASK.VERIFY;
-  const claim = task.claimId ? claims.find((c) => String(c.id) === task.claimId) : undefined;
-
-  if (done) {
+  if (error?.status === 403) {
     return (
-      <section>
-        <h1>{task.name}</h1>
-        <p className="message">{message}</p>
-        <a href="#/tasks">Back to my tasks</a>
-      </section>
+      <ErrorBanner message="You don't have access to this task. It belongs to someone else.">
+        <a href="#/tasks" className="btn btn--secondary">Back to my tasks</a>
+      </ErrorBanner>
     );
   }
+  if (error) {
+    return (
+      <ErrorBanner message={error.message} onRetry={() => void load()}>
+        <a href="#/tasks" className="btn btn--secondary">Back to my tasks</a>
+      </ErrorBanner>
+    );
+  }
+  if (!detail) return <Skeleton rows={4} label="Loading the task" />;
 
-  const complete = (body: { routes?: RouteInput[]; decision?: string; reason?: string }, success: string) =>
-    act(() => api.completeTask(task.key, body), success, true);
+  const { task, claims } = detail;
+  const claimIt = () => assign(() => api.claimTask(task.key), 'You claimed the task.', me.username);
+  const reassign = (to: string) =>
+    assign(() => api.assignTask(task.key, to), `Reassigned to ${displayName(users, to)}.`, to);
+  const claim = task.claimId ? claims.find((c) => String(c.id) === task.claimId) : undefined;
+  const shared = { detail, me, users, busy, onReassign: reassign };
+
+  let page: ReactNode;
+  if (task.elementId === TASK.TRIAGE) page = <TriagePage {...shared} onClaim={claimIt} />;
+  else if ((task.elementId === TASK.VERIFY || task.elementId === TASK.REVIEW) && claim) page = <DecisionPage {...shared} claim={claim} />;
+  else if (task.elementId === TASK.APPROVE_OUTCOME) page = <OutcomePage {...shared} />;
+  else page = <ErrorBanner message={`This kind of task (${task.name}) can't be shown here.`} />;
 
   return (
-    <section>
-      <h1>{task.name}</h1>
-      <p>
-        Request <strong>{request.referenceNo}</strong> from {displayName(users, request.sender)} via {request.channel.toLowerCase()}
-        {request.subject && <> — “{request.subject}”</>} · status {request.status}
-        {request.needsReview && <span className="flag"> needs review: the attachment could not be read (R-1.2)</span>}
-      </p>
-      <p>Assignee: {task.assignee ? displayName(users, task.assignee) : 'unassigned'}</p>
-      {task.candidateGroups.length > 0 && <p>Group: {task.candidateGroups.join(', ')}</p>}
-
-      <div className="actions">
-        {!task.assignee && isAdmin && task.elementId === TASK.TRIAGE && (
-          <button type="button" disabled={busy} onClick={() => act(() => api.claimTask(task.key), 'You claimed the task.', false, me.username)}>
-            Claim task
-          </button>
-        )}
-        {isAdmin && (
-          <>
-            <select aria-label="Reassign to" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}>
-              <option value="">Reassign to…</option>
-              {users.filter((u) => u.username !== task.assignee && (!adminStep || u.role === 'ADMIN')).map((u) => (
-                <option key={u.username} value={u.username}>{u.displayName}</option>
-              ))}
-            </select>
-            <button type="button" disabled={busy || !reassignTo}
-              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${displayName(users, reassignTo)}.`, false, reassignTo)}>
-              Reassign
-            </button>
-          </>
-        )}
-      </div>
-      {message && <p className="message">{message}</p>}
-
-      {!mine && <p className="note">Only the assignee can complete this task.</p>}
-
-      {mine && task.elementId === TASK.TRIAGE && (
-        <TriageForm claims={claims} users={users} busy={busy}
-          onSubmit={(routes) => complete({ routes },
-            routes.length === 0 ? 'Request rejected: no claims were routed.' : `Triage complete: ${routes.length} claim(s) routed.`)} />
-      )}
-
-      {(task.elementId === TASK.VERIFY || task.elementId === TASK.REVIEW) && claim && (
-        <>
-          <ClaimCard claim={claim} />
-          {mine && (
-            <DecisionForm busy={busy}
-              onSubmit={(decision, reason) => complete({ decision, reason }, `Claim ${claim.claimNumber} ${decision.toLowerCase()}.`)} />
-          )}
-        </>
-      )}
-
-      {task.elementId === TASK.APPROVE_OUTCOME && (
-        <>
-          <ClaimTable claims={claims} users={users} />
-          {mine && (
-            <button type="button" disabled={busy}
-              onClick={() => complete({}, `Outcome approved for ${request.referenceNo}.`)}>
-              Approve outcome
-            </button>
-          )}
-        </>
-      )}
-
-      {task.elementId !== TASK.TRIAGE && task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} users={users} />}
-    </section>
-  );
-}
-
-function ClaimCard({ claim }: { claim: ClaimView }) {
-  return (
-    <dl className="claim">
-      <dt>Claim</dt><dd>{claim.claimNumber} ({claim.claimType})</dd>
-      <dt>Claimant</dt><dd>{claim.claimantName}{claim.claimantRef && ` · ${claim.claimantRef}`}</dd>
-      <dt>Amount</dt><dd>{claim.amount} {claim.currency}</dd>
-      {claim.incidentDate && <><dt>Incident</dt><dd>{claim.incidentDate}</dd></>}
-      {claim.description && <><dt>Description</dt><dd>{claim.description}</dd></>}
-      {claim.duplicateOf !== null && <><dt>Flag</dt><dd className="flag">possible duplicate of claim {claim.duplicateOf}</dd></>}
-      {claim.slaBreached && <><dt>SLA</dt><dd className="flag">breached</dd></>}
-      {claim.decision && <><dt>Rules said</dt><dd>{claim.decision}{claim.decisionReason && `: ${claim.decisionReason}`}</dd></>}
-    </dl>
-  );
-}
-
-function ClaimTable({ claims, users }: { claims: ClaimView[]; users: User[] }) {
-  return (
-    <table>
-      <thead>
-        <tr><th>Claim</th><th>Type</th><th>Amount</th><th>Route</th><th>Status</th><th>Decision</th><th>By</th></tr>
-      </thead>
-      <tbody>
-        {claims.map((c) => (
-          <tr key={c.id}>
-            <td>{c.claimNumber}</td>
-            <td>{c.claimType}</td>
-            <td>{c.amount} {c.currency}</td>
-            <td>{c.routingMode ?? ''}</td>
-            <td>{c.status}</td>
-            <td>{c.decision ?? ''}{c.decisionReason && <div className="note">{c.decisionReason}</div>}</td>
-            <td>{displayName(users, c.decidedBy)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      {actionError && <ErrorBanner message={actionError} />}
+      {page}
+    </>
   );
 }

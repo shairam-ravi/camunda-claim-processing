@@ -180,3 +180,74 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
   - After that, change mode edits the XML **including the diagram data (DI)**, placing new shapes next to their neighbours.
   - `lint.mjs` checks that every element has DI and that DI points only at real elements.
 - **Why:** `bpmn-auto-layout` can't lay out pools or lanes. Writing our own layout engine isn't worth it for a 1.5-day MVP.
+
+## DEC-20 UI restyle: the system is the source of truth (UI pack in `docs/ui/`)
+- **Decision:** The frontend is restyled from `docs/ui/` (UI-SPEC, `tokens.css`, mockups), with no change to BPMN, DMN, workers, the schema, process variables or API contracts. Where the spec and the system disagree, the UI follows the system. Missing data is derived in the frontend where possible; otherwise the element is dropped (DEC-21). Built in slices following UI-SPEC section 9 (plan approved 2026-12-13).
+- **How it's enforced:** `frontend/src/styles/tokens.css` is a copy of `docs/ui/tokens.css`, and a test fails if they differ. A second test fails on any hex, `rgb()` or `hsl()` colour in `frontend/src` outside that file.
+- **Shell (slice 1):**
+  - The dark side menu is a `navigation` named "Main". My tasks shows the acting user's open-task count, and All tasks is for admins only.
+  - All tasks moved to `#/tasks/all`; the old `#/all-tasks` still works. A handler opening it sees "Only admins can see this page."
+  - Notifications and My tasks are polled once by a shared `LiveProvider` (5 s, unchanged), so the bell, the menu badge and later screens read the same data.
+- **Adapted to the system** (the UI pack was designed without the backend):
+  - **No sender messages.** The system never contacts the sender, so the Reject dialog drops "The sender is informed" and the approve-outcome footnote drops "The sender is told the outcome".
+  - **Every claim is routed (changed 2026-12-13).** Route to offers only Auto (rules) or a person, as R-3 says ("each claim" to automatic or manual verification). An earlier "Don't route (cancel claim)" option was removed: it cancelled a claim without recording a reason, and it overlapped with rejecting at verification. A suspected duplicate now goes to verification and is rejected there, with a written reason in the audit log. Routing none is still possible only through Reject whole request (R-3.2). `TriageService` still accepts a partial set of routes and cancels the rest, but the UI no longer sends one. The "Not routed" labels stay, for claims cancelled before this change.
+  - **Auto rows show an SLA.** Instead of "—", they show the default SLA "if rules need review", because the manual-review task runs on that claim's SLA.
+  - **SLA units:** minutes, hours and days. The demo's SLA-breach step uses 1 minute.
+  - **Upload limit:** "up to 10 MB" (the backend limit), not 5 MB.
+  - **"Verifying", without n/N.** Decisions are recorded only after every verification of the request finishes, so there's no per-claim progress to count.
+  - **No "Needs review" badge.** INCONCLUSIVE is never stored, so that DecisionBadge value never shows. "After rules were inconclusive" is derived instead: an AUTO route decided by a person rather than `system`.
+  - **"Routed by {triagedBy}"** replaces "Assigned to you by X". The assigner isn't exposed and changes on reassignment. The SLA banner says "the admin who assigned it" instead of a name.
+  - **Cancel is admin-only.** Handlers don't see the button.
+  - **Manual review is an admin page.** It's assigned to the admin who routed the claim.
+  - **SLA-breach times** come from the viewer's own SLA_BREACH and TRIAGE_OVERDUE notifications for that task. Claims use `slaBreached` as the authoritative flag. A decided claim with `slaBreached` counts as decided late.
+  - **Derived in the frontend:** task claim counts are joined from `GET /api/requests` by reference. Request paging ("Showing 20 of N", Load more) works over the latest 100 the API returns. Filter counts are computed in the browser. Triage 400s are mapped to rows by their `Claim <id>:` prefix.
+  - **Read state stays in the browser** (DEC-17), per notification id. From the notifications slice on, an item is marked read when clicked or with Mark all read, not just by opening the bell.
+  - **Triage (slice 5):**
+    - Rejecting is only done through "Reject whole request…", with a confirmation. Before, the submit button changed its label to "Reject request".
+    - The duplicate flag names the earlier claim's number when that claim is in the same request, and says just "Possible duplicate" otherwise. `duplicateOf` is an internal id, which means nothing to a user.
+    - A 404 when completing means someone else completed the task meanwhile, because the facade only lists open tasks. It gets the same "Back to my tasks" banner as a 409. Usernames in backend messages are shown as display names.
+    - Reassigning asks for confirmation on every task page, not only triage, because the control is shared.
+    - "Task n of N · Next" in the breadcrumb follows the My tasks order (unclaimed first, then your own; each breached first, then oldest). It's left out when the task isn't in your My tasks list, for example another admin's task.
+  - **Verify and review (slice 6):**
+    - The title is the claim's description, or the claimant's name when there's no description.
+    - "N days before the request" uses `receivedAt` from `GET /api/requests`, and is left out when the request isn't among the latest 100.
+    - In the Request panel, other claims show their assignee, "Rules" for an Auto route, or "Not routed" for a cancelled claim, plus an SLA badge from `slaBreached`. Decisions aren't shown, because none is stored before every verification has finished.
+    - The SLA banner gives the breach time only when the viewer has the matching SLA_BREACH notification.
+    - After submitting, a toast says "Approval submitted for CN-…" (or "Rejection"), and the page returns to My tasks.
+  - **Approve outcome (slice 7):**
+    - "Decided by" shows "Rules" for `system`. The second line says "SLA breached" for a decided claim with `slaBreached`, or "After rules were inconclusive" for an Auto route that a person decided.
+    - Claims that weren't routed at triage are left out of the table and listed in one muted line.
+    - The revert count is the number of recorded decisions, and one decision reads "reverts the 1 recorded decision". Otherwise the wording is the spec's.
+    - The footnote says "Approving completes the request and records the outcome counts." The spec's version promised the sender would be told, which the system never does.
+    - Cancel uses the existing cancel endpoint. The toast says decisions are reverted once the process has finished, because compensation runs asynchronously.
+    - A failed claim or reassign now shows a banner on every task page. Since slice 5, the new pages had shown nothing.
+  - **Notifications panel (slice 8):**
+    - Read state is stored in the browser as "read up to id N" plus the ids read since, under `claims.readNotifications.<user>`. Opening the panel no longer marks anything read: clicking an item or "Mark all read" does. The old "highest id seen" value becomes the starting point, so nothing read before shows as unread again.
+    - Titles come from the type: "New task for your group" (no group name, because the notification doesn't carry one), "Assigned to you", "SLA breached", "Triage overdue". The second line is the API message plus the request reference.
+    - The SLA tab shows SLA_BREACH and TRIAGE_OVERDUE. The panel lists the 50 most recent; "See all notifications" isn't built (DEC-21).
+  - **States (slice 9):**
+    - Polling never resets what the user is doing. Task pages load once, and only the shared notifications, tasks and requests polls run; form state lives in components that stay mounted. Tests advance the poll timer and check that triage choices, an SLA being edited, a decision and its reason, the Requests filter, and rows loaded with Load more all survive a refresh.
+    - A failed poll keeps the last rows on screen and adds an error banner with Retry. The skeleton only shows on first load.
+    - Error states with Retry now cover My tasks (it showed a skeleton forever when the poll failed) and the app's first load of users.
+    - A task the user may not open (403) says "You don't have access to this task. It belongs to someone else." with a link back, and no Retry. The spec's 403 text, "Only admins can see this page.", stays on All tasks.
+    - New rows fade in briefly. The fade is switched off with `prefers-reduced-motion`.
+  - **Sortable columns (slice 10, added at the user's request on 2026-12-13):**
+    - Requests, All tasks, both My tasks groups, and the triage table sort by clicking a column header: ascending first, then descending. The active header carries `aria-sort`; the arrow is drawn with CSS, so the header text stays the label.
+    - Each table keeps its own order until a header is clicked: Requests newest first, task lists breached first then oldest, triage in upload order. Sorting is in the browser, over the rows the API returned (the latest 100 requests), and applies before filters and paging.
+    - People sort by display name; text sorts naturally ("C-9" before "C-10") and ignores case; empty values go last either way. "Age" sorts youngest first; "Created" oldest first.
+    - Each My tasks group sorts on its own. The breadcrumb's "Task n of N · Next" keeps the default My tasks order.
+    - Sorting the triage table only reorders rows; routes, SLA edits and selections stay with their claim.
+
+## DEC-21 UI elements left out: each needs a backend change
+- **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.
+- **SLA "Due in 3h", due-soon warning, sorting by due time:** needs `slaDueAt` (or the route's `slaDuration`) on task list items and `ClaimView`.
+- **"Breached" filter in All tasks, and breach state on other users' tasks:** needs `slaBreached` on task list items. The viewer's notifications only cover their own tasks.
+- **Requests "N SLA breaches" line:** needs `slaBreachCount` on `RequestSummary`.
+- **"Verifying n of N":** needs per-request verification progress, for example the count of completed verify tasks. Decisions are stored only at the end (DEC-20).
+- **Audit link on finished requests:** needs an audit endpoint over `claim_event` and `request_event`.
+- **Claim number on verify and review task rows:** needs `claimNumber` on task list items, which carry only the internal claim id.
+- **"Assigned to you by X" with the exact assigner:** needs `assignedBy` on `ClaimView`.
+- **"High amount" flag:** needs a configured threshold exposed by the API. The spec shows it only if the API provides it.
+- **Server paging of requests beyond the latest 100:** needs a paged `GET /api/requests`.
+- **"See all notifications" page and server-side read state:** needs a paged notifications endpoint and a mark-read endpoint.
+- **409 naming who completed the task:** the API's conflict message doesn't say who, so the banner shows the API message instead.

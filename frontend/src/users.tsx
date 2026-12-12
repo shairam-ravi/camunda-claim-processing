@@ -19,3 +19,11 @@ export function useDisplayName(): (username: string | null | undefined) => strin
   const users = useContext(UsersContext);
   return useCallback((username) => displayName(users, username), [users]);
 }
+
+/** Replaces every user id in a backend message with that user's display name (U-1). */
+export function withDisplayNames(message: string, users: User[]): string {
+  return users.reduce(
+    (text, u) => text.replace(new RegExp(`\\b${u.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), u.displayName),
+    message,
+  );
+}
