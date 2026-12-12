@@ -155,6 +155,19 @@ public class Claim {
     this.status = ClaimStatus.CANCELLED;
   }
 
+  /** R-3: the admin's routing at triage. AUTO claims have no assignee. */
+  public void route(String routingMode, String assignee, String assignedBy) {
+    this.routingMode = routingMode;
+    this.assignee = assignee;
+    this.assignedBy = assignedBy;
+    this.status = ClaimStatus.ROUTED;
+  }
+
+  /** R-3: an admin hands the claim's verification to someone else. */
+  public void reassign(String assignee) {
+    this.assignee = assignee;
+  }
+
   public Long getId() { return id; }
   public Long getRequestId() { return requestId; }
   public String getClaimNumber() { return claimNumber; }

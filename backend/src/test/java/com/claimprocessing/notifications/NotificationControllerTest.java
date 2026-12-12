@@ -9,21 +9,35 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.claimprocessing.actas.ActAsConfig;
+import com.claimprocessing.actas.AppUsers;
+import com.claimprocessing.actas.CurrentUser;
+import com.claimprocessing.actas.CurrentUser.Role;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** GET /api/notifications?afterId= for the polling UI (R-4, DEC-6). */
 @WebMvcTest(controllers = NotificationController.class)
+@Import(ActAsConfig.class)
 class NotificationControllerTest {
 
   @Autowired MockMvc mvc;
   @MockitoBean NotificationService notifications;
+  @MockitoBean AppUsers users;
+
+  @BeforeEach
+  void knownUser() {
+    when(users.find("handler1")).thenReturn(Optional.of(new CurrentUser("handler1", "Casey Handler", Role.HANDLER)));
+  }
 
   @Test
   @DisplayName("R-4: polling returns the acting user's notifications after afterId")
@@ -48,9 +62,18 @@ class NotificationControllerTest {
   }
 
   @Test
-  @DisplayName("U-1: polling without X-User is a 400")
+  @DisplayName("U-1: polling without X-User is a 401")
   void requiresActingUser() throws Exception {
-    mvc.perform(get("/api/notifications")).andExpect(status().isBadRequest());
+    mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
+    verify(notifications, never()).after(anyString(), anyLong());
+  }
+
+  @DisplayName("U-1: an unknown or inactive X-User is a 401")
+  @Test
+  void rejectsUnknownUser() throws Exception {
+    when(users.find("ghost")).thenReturn(Optional.empty());
+
+    mvc.perform(get("/api/notifications").header("X-User", "ghost")).andExpect(status().isUnauthorized());
     verify(notifications, never()).after(anyString(), anyLong());
   }
 }

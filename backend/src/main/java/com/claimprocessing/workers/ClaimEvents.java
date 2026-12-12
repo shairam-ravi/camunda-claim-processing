@@ -21,6 +21,7 @@ public class ClaimEvents {
   public static final String DECISION_RECORDED = "DECISION_RECORDED";
   public static final String DECISION_REVERTED = "DECISION_REVERTED";
   public static final String CANCELLED = "CANCELLED";
+  public static final String ROUTED = "ROUTED";
 
   private final JdbcTemplate jdbc;
 

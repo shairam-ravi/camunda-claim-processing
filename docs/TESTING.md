@@ -24,7 +24,7 @@ Every test names the requirement ID it proves (from `docs/REQUIREMENTS.md`), for
 | **Process paths** | **Camunda Process Test** (`camunda-process-test-spring` 8.10.13, runtime from **Testcontainers**) | `./mvnw test` (Docker) | **Every path through the BPMN**: each gateway branch, each boundary event, each end event, both compensation cases |
 | Persistence | `@DataJpaTest` + Testcontainers Postgres | `./mvnw test` (Docker) | Unique constraints that make workers idempotent; roll-up queries |
 | Intake | `RequestIntakeService` tests + MockMvc | `./mvnw test` | N claims created; duplicate Message-ID ignored; unparseable file still goes to triage; rollback when the process start fails; simulated-email endpoint exists only in the `demo` profile |
-| REST | `@SpringBootTest` + MockMvc | `./mvnw test` | `X-User` role checks (403), triage validation (400), claim conflict (409), notification polling with `afterId` |
+| REST | `@WebMvcTest` + MockMvc (`TaskControllerTest`, `NotificationControllerTest`); service rules in `TaskServiceTest` and `TriageServiceTest` against Postgres | `./mvnw test` | `X-User` missing or unknown (401), role checks (403), triage validation (400), claim conflict (409), unknown task (404), engine down (503), notification polling with `afterId` |
 | Frontend components | Vitest + React Testing Library | `npm test` | Triage form rules (MANUAL needs an assignee; AUTO hides it) |
 | E2E | **One** Playwright smoke test, written at the end | `npx playwright test` against the compose stack and apps | Upload → triage → verify → approve outcome → completed |
 
@@ -65,7 +65,15 @@ The tests above use mocked workers only: their Spring context sets `camunda.clie
 | `reviewSlaBreachUsesCurrentAssignee` | R-7. On "Review claim manually" the current assignee (the admin) is notified, not the handler in the `assignee` variable. |
 | `overdueTriageNotifiesAdmins` | R-7.1. `TRIAGE_OVERDUE` for every admin; the triage task stays open. |
 
-This class waits up to 30 s per assertion (CPT default: 10 s). The real workers start polling before the test runtime is ready, and their first long-poll hangs until its 11 s socket timeout, which can outlast the default wait on the class's first test. The assertions themselves are unchanged.
+`TasksProcessTest` drives the step-7 tasks facade end to end: real intake, Camunda, workers and DMN. Task lists come from Camunda's search, which trails the engine slightly, so reads are awaited (up to 30 s):
+
+| Test | Proves |
+|---|---|
+| `fullRoundTrip` | R-2, R-3, R-5, R-5.3. An admin claims and completes triage (one MANUAL, one AUTO route); the handler rejects the manual claim; the GENERIC rules approve the 45 EUR claim; the admin approves the outcome; the request is `COMPLETED` with counts 1/1. |
+| `reassignMovesTask` | R-3, R-6. A reassigned verification task leaves handler1's list, appears in handler2's, and the claim's assignee follows. |
+| `cancelDuringVerification` | R-3.3. Cancelling through the facade ends the open work; the request and both claims are `CANCELLED`. |
+
+`NotificationsProcessTest` waits up to 30 s per assertion (CPT default: 10 s). The real workers start polling before the test runtime is ready, and their first long-poll hangs until its 11 s socket timeout, which can outlast the default wait on the class's first test. The assertions themselves are unchanged.
 
 ## Idempotency and failure cases
 - Each worker is invoked twice with the same job key. The second call has no side effects: one audit row and one notification.
