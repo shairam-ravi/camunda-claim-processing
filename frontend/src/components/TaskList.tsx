@@ -53,14 +53,17 @@ function RequestCell({ task, counts }: { task: Task; counts: Map<string, number>
 }
 
 function MyTasks({ me }: { me: User }) {
-  const { myTasks, reloadMyTasks, notifications } = useLive();
+  const { myTasks, myTasksError, reloadMyTasks, notifications } = useLive();
   const counts = useClaimCounts();
   const toast = useToast();
   const [expanded, setExpanded] = useState(false);
   const [claiming, setClaiming] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (myTasks === undefined) return <Skeleton rows={4} label="Loading your tasks" />;
+  const loadError = myTasksError && (
+    <ErrorBanner message={`Couldn't load your tasks: ${myTasksError}`} onRetry={() => void reloadMyTasks()} />
+  );
+  if (myTasks === undefined) return loadError || <Skeleton rows={4} label="Loading your tasks" />;
 
   const { unclaimed, assigned } = queueOrder(myTasks, me.username, notifications);
   const shownUnclaimed = expanded ? unclaimed : unclaimed.slice(0, COLLAPSED);
@@ -82,6 +85,7 @@ function MyTasks({ me }: { me: User }) {
 
   return (
     <div className="task-queue">
+      {loadError}
       {error && <ErrorBanner message={error} />}
 
       {unclaimed.length > 0 && (

@@ -225,6 +225,12 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - Read state is stored in the browser as "read up to id N" plus the ids read since, under `claims.readNotifications.<user>`. Opening the panel no longer marks anything read: clicking an item or "Mark all read" does. The old "highest id seen" value becomes the starting point, so nothing read before shows as unread again.
     - Titles come from the type: "New task for your group" (no group name, because the notification doesn't carry one), "Assigned to you", "SLA breached", "Triage overdue". The second line is the API message plus the request reference.
     - The SLA tab shows SLA_BREACH and TRIAGE_OVERDUE. The panel lists the 50 most recent; "See all notifications" isn't built (DEC-21).
+  - **States (slice 9):**
+    - Polling never resets what the user is doing. Task pages load once, and only the shared notifications, tasks and requests polls run; form state lives in components that stay mounted. Tests advance the poll timer and check that triage choices, an SLA being edited, a decision and its reason, the Requests filter, and rows loaded with Load more all survive a refresh.
+    - A failed poll keeps the last rows on screen and adds an error banner with Retry. The skeleton only shows on first load.
+    - Error states with Retry now cover My tasks (it showed a skeleton forever when the poll failed) and the app's first load of users.
+    - A task the user may not open (403) says "You don't have access to this task. It belongs to someone else." with a link back, and no Retry. The spec's 403 text, "Only admins can see this page.", stays on All tasks.
+    - New rows fade in briefly. The fade is switched off with `prefers-reduced-motion`.
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.

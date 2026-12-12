@@ -19,13 +19,14 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
   settleDelayMs?: number;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ status?: number; message: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
   const load = () =>
-    api.task(taskKey).then((d) => { setDetail(d); setError(null); }).catch((e) => setError(messageOf(e)));
+    api.task(taskKey).then((d) => { setDetail(d); setError(null); })
+      .catch((e) => setError({ status: e instanceof ApiError ? e.status : undefined, message: messageOf(e) }));
 
   useEffect(() => { void load(); }, [taskKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -66,9 +67,16 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     }
   };
 
+  if (error?.status === 403) {
+    return (
+      <ErrorBanner message="You don't have access to this task. It belongs to someone else.">
+        <a href="#/tasks" className="btn btn--secondary">Back to my tasks</a>
+      </ErrorBanner>
+    );
+  }
   if (error) {
     return (
-      <ErrorBanner message={error} onRetry={() => void load()}>
+      <ErrorBanner message={error.message} onRetry={() => void load()}>
         <a href="#/tasks" className="btn btn--secondary">Back to my tasks</a>
       </ErrorBanner>
     );

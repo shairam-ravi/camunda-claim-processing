@@ -234,3 +234,13 @@
   position: absolute; right: var(--space-4); bottom: var(--space-3);
   width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--color-accent);
 }
+
+/* ---------- States (UI-SPEC 6) ---------- */
+
+/* Rows fade in when they first appear, so a poll that adds one is noticed; existing rows keep
+   their DOM nodes (keyed by id) and don't animate again. */
+@keyframes row-in { from { opacity: 0; } to { opacity: 1; } }
+.data-table tbody tr, .notif-item, .claim-list li { animation: row-in 240ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .data-table tbody tr, .notif-item, .claim-list li { animation: none; }
+}

@@ -5,7 +5,7 @@ import { RequestsPage } from './components/RequestsPage';
 import { queueOrder, TaskList } from './components/TaskList';
 import { TaskPage } from './components/TaskPage';
 import { UserSwitcher } from './components/UserSwitcher';
-import { ToastProvider } from './components/ui';
+import { ErrorBanner, Skeleton, ToastProvider } from './components/ui';
 import { LiveProvider, useLive } from './live';
 import { UsersProvider } from './users';
 
@@ -30,7 +30,8 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const route = useRoute();
 
-  useEffect(() => {
+  const loadUsers = () => {
+    setLoadError(null);
     api.users()
       .then((list) => {
         setUsers(list);
@@ -40,7 +41,8 @@ export function App() {
         }
       })
       .catch((e) => setLoadError(`Can't reach the backend: ${e.message}`));
-  }, []);
+  };
+  useEffect(loadUsers, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const me = users.find((u) => u.username === username);
   const switchTo = (name: string) => {
@@ -53,7 +55,9 @@ export function App() {
     return (
       <UsersProvider value={users}>
         <Shell route={route} me={undefined} title={<h1 className="page-title">Claims</h1>} tools={switcher}>
-          <p className={loadError ? 'error' : 'note'}>{loadError ?? 'Loading…'}</p>
+          {loadError
+            ? <ErrorBanner message={loadError} onRetry={loadUsers} />
+            : <Skeleton rows={3} label="Loading" />}
         </Shell>
       </UsersProvider>
     );

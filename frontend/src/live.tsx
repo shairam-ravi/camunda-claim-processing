@@ -10,16 +10,20 @@ import { POLL_MS, usePolling } from './usePolling';
 interface Live {
   notifications: Notification[];
   myTasks: Task[] | undefined;
+  /** The last My tasks poll failed (the list keeps its last value). */
+  myTasksError: string | null;
   reloadMyTasks: () => Promise<void>;
 }
 
-const LiveContext = createContext<Live>({ notifications: [], myTasks: undefined, reloadMyTasks: async () => {} });
+const LiveContext = createContext<Live>({
+  notifications: [], myTasks: undefined, myTasksError: null, reloadMyTasks: async () => {},
+});
 
 export function LiveProvider({ username, children }: { username: string; children: ReactNode }) {
   const notifications = useNotificationPolling(username);
-  const { data: myTasks, reload } = usePolling(() => api.tasks('mine'), [username]);
+  const { data: myTasks, error: myTasksError, reload } = usePolling(() => api.tasks('mine'), [username]);
   return (
-    <LiveContext.Provider value={{ notifications, myTasks, reloadMyTasks: reload }}>
+    <LiveContext.Provider value={{ notifications, myTasks, myTasksError, reloadMyTasks: reload }}>
       {children}
     </LiveContext.Provider>
   );

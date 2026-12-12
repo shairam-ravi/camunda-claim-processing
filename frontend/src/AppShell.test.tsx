@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notification, Task, User } from './api';
 
@@ -102,5 +103,14 @@ describe('App shell (UI-SPEC 3, slice 1)', () => {
     const crumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
     expect(await within(crumb).findByText('Task 3 of 3')).toBeInTheDocument();
     expect(within(crumb).queryByRole('link', { name: 'Next task' })).not.toBeInTheDocument();
+  });
+
+  it('UI-SPEC 6: if the users cannot load, the shell says so with Retry, and Retry recovers', async () => {
+    vi.mocked(api.users).mockReset().mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue(users);
+    start('admin1', '#/tasks');
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent("Can't reach the backend: Failed to fetch");
+    await userEvent.click(within(banner).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
   });
 });
