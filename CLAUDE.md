@@ -20,4 +20,5 @@
 - **Workers are idempotent.** Insert the `claim_event` / `notification` marker row first (unique key), then do the side effect. A repeat is a no-op. Technical failures throw, and become incidents after 3 retries.
 - **Process variables hold IDs and routing fields only** (D-4). That means `requestId`, `claimId`, routes, short `decision`/`reason`/`decidedBy`, and `ruleInputs`. Claim content stays in Postgres.
 - **Never read, print or commit `.env` files** or any other secrets.
-- Work on `feat/claim-processing`, one commit per green slice. Don't build anything outside the approved plan. If scope changes, update the plan and stop for approval.
+- **Branches:** start each change on a new branch from an up-to-date `master` (`feat/…`, `fix/…`, `chore/…`, `docs/…`), one commit per green slice. Merge through a pull request into `master`; never commit to `master` directly. Delete the branch once it is merged.
+- Don't build anything outside the approved plan. If scope changes, update the plan and stop for approval.
