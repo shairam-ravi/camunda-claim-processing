@@ -13,5 +13,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'], // e2e/ belongs to Playwright
+    // Process CSS, so the style tests can read it (by default Vitest swaps CSS for an empty string).
+    css: true,
   },
 });

@@ -3,13 +3,12 @@ import { usePolling } from '../usePolling';
 import { useDisplayName } from '../users';
 
 /** My tasks / All tasks (R-6), polled every 5 s. */
-export function TaskList({ scope, title }: { scope: 'mine' | 'all'; title: string }) {
+export function TaskList({ scope }: { scope: 'mine' | 'all' }) {
   const { data: tasks, error } = usePolling(() => api.tasks(scope), [scope]);
   const nameOf = useDisplayName();
 
   return (
     <section>
-      <h1>{title}</h1>
       {error && <p className="error">{error}</p>}
       {tasks === undefined && !error && <p>Loading…</p>}
       {tasks?.length === 0 && <p className="note">No open tasks.</p>}

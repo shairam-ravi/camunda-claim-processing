@@ -1,38 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, type Notification } from '../api';
-import { POLL_MS } from '../usePolling';
+import { useLive } from '../live';
 
 const seenKey = (username: string) => `claims.seenNotification.${username}`;
 
 /**
- * R-4: in-app notifications, polled every 5 s with afterId (DEC-6). "Unread" is kept in the
+ * R-4: in-app notifications, from the shell's polled list (DEC-6). "Unread" is kept in the
  * browser (the highest id seen), because marking read on the server is not in the MVP.
  */
 export function NotificationBell({ username }: { username: string }) {
-  const [items, setItems] = useState<Notification[]>([]);
+  const { notifications: items } = useLive();
   const [seen, setSeen] = useState<number>(() => Number(localStorage.getItem(seenKey(username)) ?? 0));
   const [open, setOpen] = useState(false);
-  const lastId = useRef(0);
-
-  useEffect(() => {
-    let stopped = false;
-    const poll = async () => {
-      try {
-        const fresh = await api.notifications(lastId.current);
-        if (stopped || fresh.length === 0) return;
-        lastId.current = fresh[fresh.length - 1].id;
-        setItems((all) => [...all, ...fresh]);
-      } catch {
-        // keep the last list; the next poll retries
-      }
-    };
-    void poll();
-    const timer = setInterval(() => void poll(), POLL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, [username]);
 
   // Close on Escape or on a click outside the bell, like any dropdown.
   const root = useRef<HTMLDivElement>(null);
@@ -65,8 +43,9 @@ export function NotificationBell({ username }: { username: string }) {
 
   return (
     <div className="bell" ref={root}>
-      <button type="button" onClick={toggle} aria-label={`Notifications, ${unread} unread`}>
-        🔔{unread > 0 && <span className="badge">{unread}</span>}
+      <button type="button" className="bell-button" onClick={toggle} aria-label={`Notifications, ${unread} unread`}>
+        <BellIcon />
+        {unread > 0 && <span className="bell-dot" aria-hidden="true">{unread}</span>}
       </button>
       {open && (
         <ul className="bell-list">
@@ -82,5 +61,15 @@ export function NotificationBell({ username }: { username: string }) {
         </ul>
       )}
     </div>
+  );
+}
+
+function BellIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </svg>
   );
 }

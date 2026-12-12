@@ -7,9 +7,12 @@ async function actAs(page: Page, username: string) {
   await page.getByLabel('Acting as').selectOption(username);
 }
 
+/** The side menu (UI-SPEC 3); task pages also have a breadcrumb link to My tasks. */
+const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
 /** Opens the task named {@code taskName} for request {@code ref} from My tasks. */
 async function openMyTask(page: Page, ref: string, taskName: string) {
-  await page.getByRole('link', { name: 'My tasks' }).click();
+  await mainNav(page).getByRole('link', { name: /^My tasks/ }).click();
   const link = page.getByRole('row').filter({ hasText: ref }).getByRole('link', { name: taskName });
   await expect(link).toBeVisible(); // created asynchronously; the list polls every 5 s
   await link.click();
@@ -55,7 +58,7 @@ test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> c
   await expect(page.getByText(`Outcome approved for ${ref}.`)).toBeVisible();
 
   // The request is completed, with the outcome counted.
-  await page.getByRole('link', { name: 'Requests' }).click();
+  await mainNav(page).getByRole('link', { name: /^Requests/ }).click();
   const row = page.getByRole('row').filter({ hasText: ref });
   await expect(row).toContainText('COMPLETED');
   await expect(row).toContainText('1 approved, 0 rejected');

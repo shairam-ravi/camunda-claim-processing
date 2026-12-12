@@ -28,7 +28,7 @@ describe('TaskList (R-2, R-6)', () => {
       { username: 'admin1', displayName: 'Avery Admin', role: 'ADMIN' },
       { username: 'handler1', displayName: 'Casey Handler', role: 'HANDLER' },
     ];
-    render(<UsersProvider value={users}><TaskList scope="all" title="All tasks" /></UsersProvider>);
+    render(<UsersProvider value={users}><TaskList scope="all" /></UsersProvider>);
 
     const headers = (await screen.findAllByRole('columnheader')).map((h) => h.textContent);
     expect(headers).toEqual(expect.arrayContaining(['Assignee', 'Group']));

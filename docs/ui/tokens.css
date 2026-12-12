@@ -1,0 +1,81 @@
+/*
+ * Claim processing UI: design tokens.
+ * Import once at the app root. Components use only these variables, never raw hex values.
+ * Fonts: Inter (UI) and JetBrains Mono (IDs), loaded from Google Fonts in index.html.
+ */
+:root {
+  /* Type */
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --text-xs: 11px;   /* badges */
+  --text-sm: 12px;   /* secondary lines, table headers, eyebrow labels */
+  --text-md: 13px;   /* helper text, compact controls */
+  --text-base: 14px; /* body, table cells, buttons */
+  --text-lg: 15px;   /* panel titles */
+  --text-xl: 20px;   /* page title in header */
+  --text-2xl: 26px;  /* task / request title */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Neutrals */
+  --color-ink: #17181A;          /* primary text, selected segmented button */
+  --color-ink-2: #3C3F44;        /* body text on light tints */
+  --color-muted: #5F6368;        /* secondary text (passes 4.5:1 on white and --color-canvas) */
+  --color-faint: #8A8E94;        /* placeholder dashes only, never body text */
+  --color-canvas: #F7F7F5;       /* page background */
+  --color-surface: #FFFFFF;      /* cards, panels, tables */
+  --color-surface-2: #FAFAF8;    /* table header, inset rows */
+  --color-chip: #F1F1EE;         /* neutral badge background */
+  --color-border: #E4E4E0;       /* card and table borders */
+  --color-border-strong: #D6D6D1;/* inputs, outline buttons */
+  --color-divider: #EEEEEA;      /* row separators */
+
+  /* Navigation (dark side menu) */
+  --nav-bg: #17181A;
+  --nav-item-active: #2A2C30;
+  --nav-text: #C9CBD0;
+  --nav-text-active: #FFFFFF;
+
+  /* Accent */
+  --color-accent: #2F5BEA;       /* primary buttons, links, selection, focus */
+  --color-accent-hover: #1F44B8;
+  --color-accent-tint: #F3F6FE;  /* selected row, bulk bar */
+  --color-accent-border: #C9D6FB;
+
+  /* Status (blue/orange/green/purple; always paired with text, never colour alone) */
+  --status-info-bg: #E8EEFD;     --status-info-fg: #1F44B8;     /* on track, verifying */
+  --status-warn-bg: #FFF4D6;     --status-warn-fg: #7A5300;     /* due soon, triage, flags */
+  --status-danger-bg: #FDEBDD;   --status-danger-fg: #9A3A06;   /* SLA breached, rejected, destructive */
+  --status-danger-border: #E9C3A8;
+  --status-success-bg: #E7F3EC;  --status-success-fg: #1E6B45;  /* completed, approved */
+  --status-review-bg: #EFE9FB;   --status-review-fg: #5B3AA8;   /* awaiting approval */
+  --badge-alert: #C2410C;        /* notification count dot */
+
+  /* Spacing (4 px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+
+  /* Shape */
+  --radius-sm: 4px;   /* inline flags */
+  --radius-md: 8px;   /* inputs, buttons */
+  --radius-lg: 10px;  /* list items, tables */
+  --radius-xl: 12px;  /* panels, cards */
+  --radius-pill: 999px;
+
+  /* Sizing */
+  --control-height: 44px;     /* minimum touch target for buttons, selects, inputs */
+  --control-height-sm: 36px;  /* secondary inline actions inside dense rows */
+  --nav-width: 248px;
+  --content-max: 1100px;      /* focused task pages (triage, verify, approve) */
+
+  /* Focus */
+  --focus-ring: 0 0 0 3px rgba(47, 91, 234, 0.35);
+}

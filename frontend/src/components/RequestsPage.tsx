@@ -48,7 +48,6 @@ export function RequestsPage({ me }: { me: User }) {
 
   return (
     <section>
-      <h1>Requests</h1>
       <div className="actions">
         <label>
           CSV file{' '}

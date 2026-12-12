@@ -5,11 +5,12 @@ import type { Notification } from '../api';
 
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>();
-  return { ...actual, api: { notifications: vi.fn() } };
+  return { ...actual, api: { notifications: vi.fn(), tasks: vi.fn() } };
 });
 
 const { api } = await import('../api');
 const { NotificationBell } = await import('./NotificationBell');
+const { LiveProvider } = await import('../live');
 
 const note: Notification = {
   id: 1, recipient: 'admin1', type: 'TASK_CREATED', ref: 'REQ-1', taskKey: 7,
@@ -20,7 +21,7 @@ async function openBell() {
   render(
     <div>
       <p>Somewhere else on the page</p>
-      <NotificationBell username="admin1" />
+      <LiveProvider username="admin1"><NotificationBell username="admin1" /></LiveProvider>
     </div>,
   );
   await userEvent.click(await screen.findByRole('button', { name: /Notifications, 1 unread/ }));
@@ -31,6 +32,7 @@ describe('NotificationBell (R-4)', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(api.notifications).mockReset();
+    vi.mocked(api.tasks).mockResolvedValue([]);
     vi.mocked(api.notifications).mockResolvedValueOnce([note]).mockResolvedValue([]);
   });
 

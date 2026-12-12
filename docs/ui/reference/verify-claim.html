@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify claim · reference mockup</title>
+<!-- Static visual reference only. Data is sample data. Do not copy inline styles verbatim:
+     implement with the tokens in ../tokens.css and the components described in ../UI-SPEC.md. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#17181A;background:#F7F7F5}
+a{color:#2F5BEA}a:hover{color:#1F44B8}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-wrap:wrap;min-height:960px;background:#F7F7F5">
+  <nav aria-label="Main" style="flex:1 1 220px;max-width:248px;background:#17181A;padding:24px 16px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box">
+    <div style="font-weight:700;font-size:16px;color:#FFFFFF;padding:0 12px 20px">Claims</div>
+    <a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:#C9CBD0;text-decoration:none;font-size:14px">Requests</a>
+    <a href="#" aria-current="page" style="display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:#2A2C30;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:500">My tasks <span style="font-size:12px;background:#2F5BEA;color:#FFFFFF;border-radius:999px;padding:2px 8px">1</span></a>
+  </nav>
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px 32px;border-bottom:1px solid #E4E4E0;background:#FFFFFF">
+      <div style="flex:1 1 160px;font-size:14px;color:#5F6368"><a href="#">My tasks</a> / Verify claim</div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#5F6368">Acting as
+        <select style="height:44px;padding:0 10px;border:1px solid #D6D6D1;border-radius:8px;font:inherit;font-size:14px;background:#FFFFFF;color:#17181A"><option>Drew Handler · handler</option><option>Avery Admin · admin</option><option>Casey Handler · handler</option></select>
+      </label>
+      <button aria-label="Notifications, 1 unread" style="position:relative;width:44px;height:44px;border:1px solid #D6D6D1;border-radius:10px;background:#FFFFFF;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17181A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+        <span style="position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:999px;background:#C2410C;color:#FFFFFF;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center">1</span>
+      </button>
+    </header>
+    <div style="padding:28px 32px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;color:#5F6368">CN-1002</span><span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#F1F1EE;color:#3C3F44">Expense</span></div>
+          <h1 style="margin:6px 0 0;font-size:28px;font-weight:700;letter-spacing:-0.01em">Taxi to client site</h1>
+        </div>
+        <div style="font-size:13px;color:#5F6368">Assigned to you by Avery Admin</div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;padding:12px 16px;border-radius:10px;background:#FDEBDD;color:#9A3A06;font-size:14px">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A3A06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        <span><strong style="font-weight:600">SLA breached</strong> at 11:12 PM yesterday. You and Avery Admin were notified. You can still decide; it will be marked late.</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+        <div style="flex:1 1 400px;display:flex;flex-direction:column;gap:20px">
+          <section aria-label="Claim details" style="background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:24px">
+            <h2 style="margin:0 0 16px;font-size:15px;font-weight:600">Claim</h2>
+            <dl style="margin:0;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:18px 24px">
+              <div><dt style="font-size:12px;color:#5F6368">Amount</dt><dd style="margin:4px 0 0;font-size:22px;font-weight:600">45.50 EUR</dd></div>
+              <div><dt style="font-size:12px;color:#5F6368">Incident date</dt><dd style="margin:4px 0 0;font-size:15px">8 Dec 2026 <span style="color:#5F6368;font-size:13px">· 4 days before claim</span></dd></div>
+              <div><dt style="font-size:12px;color:#5F6368">Claimant</dt><dd style="margin:4px 0 0;font-size:15px">Bo Chen</dd></div>
+              <div><dt style="font-size:12px;color:#5F6368">Claimant reference</dt><dd style="margin:4px 0 0;font-size:15px;font-family:'JetBrains Mono',monospace">EMP-042</dd></div>
+              <div style="grid-column:1 / -1"><dt style="font-size:12px;color:#5F6368">Description</dt><dd style="margin:4px 0 0;font-size:15px">Taxi to client site</dd></div>
+            </dl>
+          </section>
+          <section aria-label="Request context" style="background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:24px">
+            <h2 style="margin:0 0 4px;font-size:15px;font-weight:600">Request <span style="font-family:'JetBrains Mono',monospace;font-weight:500">REQ-20261212-5HP673</span></h2>
+            <p style="margin:0 0 14px;font-size:13px;color:#5F6368">Uploaded by Avery Admin · Verifying · other claims in this request:</p>
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+              <div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;background:#FAFAF8"><span><span style="font-family:'JetBrains Mono',monospace;font-size:13px">CN-1001</span> · Casey Handler</span><span style="font-size:12px;font-weight:500;color:#9A3A06">SLA breached</span></div>
+              <div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;background:#FAFAF8"><span><span style="font-family:'JetBrains Mono',monospace;font-size:13px">CN-1003</span> · Avery Admin, rules inconclusive</span><span style="font-size:12px;font-weight:500;color:#1F44B8">Due in 3h</span></div>
+            </div>
+          </section>
+        </div>
+        <section aria-label="Your decision" style="flex:1 1 340px;background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:16px">
+          <h2 style="margin:0;font-size:15px;font-weight:600">Your decision</h2>
+          <fieldset style="border:0;margin:0;padding:0;display:flex;gap:10px">
+            <legend style="position:absolute;width:1px;height:1px;overflow:hidden">Decision</legend>
+            <label style="flex:1;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;border:2px solid #2F5BEA;border-radius:10px;background:#F3F6FE;font-size:15px;font-weight:600;cursor:pointer"><input type="radio" name="decision" checked style="width:18px;height:18px;margin:0;accent-color:#2F5BEA">Approve</label>
+            <label style="flex:1;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;border:1px solid #D6D6D1;border-radius:10px;background:#FFFFFF;font-size:15px;font-weight:500;cursor:pointer"><input type="radio" name="decision" style="width:18px;height:18px;margin:0;accent-color:#2F5BEA">Reject</label>
+          </fieldset>
+          <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">Reason <span style="font-weight:400;color:#5F6368">Required. Shown in the audit log and to the admin.</span>
+            <textarea rows="5" style="padding:12px;border:1px solid #D6D6D1;border-radius:8px;font:inherit;font-size:14px;font-weight:400;resize:vertical">Receipt matches the client visit on 8 Dec; within the expense policy.</textarea>
+          </label>
+          <button style="min-height:48px;border:0;border-radius:8px;background:#2F5BEA;color:#FFFFFF;font:inherit;font-size:15px;font-weight:600">Submit approval</button>
+          <p style="margin:0;font-size:12px;color:#5F6368">Your decision is recorded when the whole request finishes verification, then Avery Admin signs off the outcome.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

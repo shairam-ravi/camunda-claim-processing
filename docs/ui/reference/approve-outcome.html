@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approve request outcome · reference mockup</title>
+<!-- Static visual reference only. Data is sample data. Do not copy inline styles verbatim:
+     implement with the tokens in ../tokens.css and the components described in ../UI-SPEC.md. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#17181A;background:#F7F7F5}
+a{color:#2F5BEA}a:hover{color:#1F44B8}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #E4E4E0;border-radius:12px;background:#FFFFFF}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-wrap:wrap;min-height:960px;background:#F7F7F5">
+  <nav aria-label="Main" style="flex:1 1 220px;max-width:248px;background:#17181A;padding:24px 16px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box">
+    <div style="font-weight:700;font-size:16px;color:#FFFFFF;padding:0 12px 20px">Claims</div>
+    <a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:#C9CBD0;text-decoration:none;font-size:14px">Requests</a>
+    <a href="#" aria-current="page" style="display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:#2A2C30;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:500">My tasks <span style="font-size:12px;background:#2F5BEA;color:#FFFFFF;border-radius:999px;padding:2px 8px">8</span></a>
+    <a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:#C9CBD0;text-decoration:none;font-size:14px">All tasks</a>
+  </nav>
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px 32px;border-bottom:1px solid #E4E4E0;background:#FFFFFF">
+      <div style="flex:1 1 160px;font-size:14px;color:#5F6368"><a href="#">My tasks</a> / Approve request outcome</div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#5F6368">Acting as
+        <select style="height:44px;padding:0 10px;border:1px solid #D6D6D1;border-radius:8px;font:inherit;font-size:14px;background:#FFFFFF;color:#17181A"><option>Avery Admin · admin</option><option>Casey Handler · handler</option><option>Drew Handler · handler</option></select>
+      </label>
+      <button aria-label="Notifications, 5 unread" style="position:relative;width:44px;height:44px;border:1px solid #D6D6D1;border-radius:10px;background:#FFFFFF;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17181A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+        <span style="position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:999px;background:#C2410C;color:#FFFFFF;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center">5</span>
+      </button>
+    </header>
+    <div style="padding:28px 32px;display:flex;flex-direction:column;gap:20px">
+      <div>
+        <div style="font-size:13px;color:#5F6368">Approve request outcome · all claims are decided</div>
+        <h1 style="margin:6px 0 0;font-size:26px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-0.01em">REQ-20261212-5HP673</h1>
+        <div style="font-size:13px;color:#5F6368;margin-top:6px">Uploaded by Avery Admin · triaged by you · 3 claims</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px">
+        <div style="flex:1 1 180px;background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:16px 18px"><div style="font-size:13px;color:#5F6368">Approved</div><div style="font-size:28px;font-weight:700;margin-top:4px;color:#1E6B45">2</div></div>
+        <div style="flex:1 1 180px;background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:16px 18px"><div style="font-size:13px;color:#5F6368">Rejected</div><div style="font-size:28px;font-weight:700;margin-top:4px;color:#9A3A06">1</div></div>
+        <div style="flex:1 1 180px;background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:16px 18px"><div style="font-size:13px;color:#5F6368">Approved amount</div><div style="font-size:28px;font-weight:700;margin-top:4px">865.50 EUR</div></div>
+        <div style="flex:1 1 180px;background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:16px 18px"><div style="font-size:13px;color:#5F6368">Decided late</div><div style="font-size:28px;font-weight:700;margin-top:4px">2 of 3</div></div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="t" style="width:100%;min-width:900px;font-size:14px">
+          <thead><tr>
+            <th scope="col" style="width:16%;text-align:left;padding:12px 16px;font-size:12px;font-weight:600;color:#5F6368;background:#FAFAF8;border-bottom:1px solid #E4E4E0">Claim</th>
+            <th scope="col" style="width:12%;text-align:right;padding:12px 16px;font-size:12px;font-weight:600;color:#5F6368;background:#FAFAF8;border-bottom:1px solid #E4E4E0">Amount</th>
+            <th scope="col" style="width:12%;text-align:left;padding:12px 16px;font-size:12px;font-weight:600;color:#5F6368;background:#FAFAF8;border-bottom:1px solid #E4E4E0">Decision</th>
+            <th scope="col" style="width:36%;text-align:left;padding:12px 16px;font-size:12px;font-weight:600;color:#5F6368;background:#FAFAF8;border-bottom:1px solid #E4E4E0">Reason</th>
+            <th scope="col" style="width:24%;text-align:left;padding:12px 16px;font-size:12px;font-weight:600;color:#5F6368;background:#FAFAF8;border-bottom:1px solid #E4E4E0">Decided by</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row" style="text-align:left;padding:14px 16px;border-bottom:1px solid #EEEEEA;font-weight:400"><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500">CN-1001</div><div style="font-size:12px;color:#5F6368">Ana Kim · Insurance</div></th>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA;text-align:right">820.00 EUR</td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA"><span style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#E7F3EC;color:#1E6B45">Approved</span></td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA">Police report and invoice attached; within cover.</td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA"><div>Casey Handler</div><div style="font-size:12px;color:#9A3A06">SLA breached</div></td>
+            </tr>
+            <tr>
+              <th scope="row" style="text-align:left;padding:14px 16px;border-bottom:1px solid #EEEEEA;font-weight:400"><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500">CN-1002</div><div style="font-size:12px;color:#5F6368">Bo Chen · Expense</div></th>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA;text-align:right">45.50 EUR</td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA"><span style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#E7F3EC;color:#1E6B45">Approved</span></td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA">Receipt matches the client visit on 8 Dec; within the expense policy.</td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA"><div>Drew Handler</div><div style="font-size:12px;color:#9A3A06">SLA breached</div></td>
+            </tr>
+            <tr>
+              <th scope="row" style="text-align:left;padding:14px 16px;border-bottom:1px solid #EEEEEA;font-weight:400"><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500">CN-1003</div><div style="font-size:12px;color:#5F6368">Cy Diaz · Generic</div></th>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA;text-align:right">5,000.00 EUR</td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA"><span style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#FDEBDD;color:#9A3A06">Rejected</span></td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA">Damaged equipment not listed on the asset register.</td>
+              <td style="padding:14px 16px;border-bottom:1px solid #EEEEEA"><div>Avery Admin</div><div style="font-size:12px;color:#5F6368">After rules were inconclusive</div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:#FFFFFF;border:1px solid #E4E4E0;border-radius:12px;padding:20px">
+        <div style="flex:1 1 380px;display:flex;gap:12px;align-items:flex-start">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A3A06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+          <div style="font-size:14px"><strong style="font-weight:600">Cancelling now reverts all 3 recorded decisions.</strong><div style="font-size:13px;color:#5F6368;margin-top:2px">Each claim returns to its earlier state and the revert is written to the audit log.</div></div>
+        </div>
+        <button style="min-height:44px;padding:0 18px;border:1px solid #E9C3A8;border-radius:8px;background:#FFFFFF;color:#9A3A06;font:inherit;font-size:14px;font-weight:600">Cancel request</button>
+        <button style="min-height:44px;padding:0 22px;border:0;border-radius:8px;background:#2F5BEA;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600">Approve outcome</button>
+      </div>
+      <p style="margin:0;font-size:13px;color:#5F6368">The sender is told the outcome only after you approve.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
