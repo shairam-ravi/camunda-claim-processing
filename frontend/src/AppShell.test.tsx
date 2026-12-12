@@ -4,7 +4,7 @@ import type { Notification, Task, User } from './api';
 
 vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api')>();
-  return { ...actual, api: { users: vi.fn(), tasks: vi.fn(), notifications: vi.fn(), requests: vi.fn() } };
+  return { ...actual, api: { users: vi.fn(), tasks: vi.fn(), notifications: vi.fn(), requests: vi.fn(), task: vi.fn() } };
 });
 
 const { api, actingUser } = await import('./api');
@@ -85,5 +85,22 @@ describe('App shell (UI-SPEC 3, slice 1)', () => {
     start('admin1', '#/all-tasks');
     expect(await screen.findByRole('heading', { name: 'All tasks' })).toBeInTheDocument();
     expect(within(mainNav()).getByRole('link', { name: /^All tasks/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('UI-SPEC 4: a task page breadcrumb shows its place in My tasks and links to the next one', async () => {
+    vi.mocked(api.task).mockReturnValue(new Promise(() => {})); // the page body is not under test
+    start('admin1', '#/task/2');
+    const crumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(await within(crumb).findByText('Task 2 of 3')).toBeInTheDocument();
+    expect(within(crumb).getByRole('link', { name: 'Next task' })).toHaveAttribute('href', '#/task/3');
+    expect(within(crumb).getByRole('link', { name: /My tasks/ })).toHaveAttribute('href', '#/tasks');
+  });
+
+  it('UI-SPEC 4: the last task in My tasks has no Next link', async () => {
+    vi.mocked(api.task).mockReturnValue(new Promise(() => {}));
+    start('admin1', '#/task/3');
+    const crumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(await within(crumb).findByText('Task 3 of 3')).toBeInTheDocument();
+    expect(within(crumb).queryByRole('link', { name: 'Next task' })).not.toBeInTheDocument();
   });
 });

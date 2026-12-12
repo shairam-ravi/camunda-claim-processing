@@ -41,13 +41,12 @@ test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> c
   await expect(uploaded).toBeVisible();
   const ref = /REQ-\S+/.exec((await uploaded.textContent())!)![0];
 
-  // Triage (R-3): claim the group task, route the claim MANUAL to handler1.
+  // Triage (R-3): claim the group task, route the claim to handler1 (manual verification).
   await openMyTask(page, ref, 'Triage claims');
   await page.getByRole('button', { name: 'Claim task' }).click();
-  await page.getByLabel(`Route for ${claimNumber}`).selectOption('MANUAL');
-  await page.getByLabel(`Assignee for ${claimNumber}`).selectOption('handler1');
+  await page.getByLabel(`Route ${claimNumber} to`).selectOption('handler1'); // enabled once claimed
   await page.getByRole('button', { name: 'Complete triage' }).click();
-  await expect(page.getByText('Triage complete: 1 claim(s) routed.')).toBeVisible();
+  await expect(page.getByText(`Triage complete for ${ref}.`)).toBeVisible(); // toast, back on My tasks
 
   // Verify as the handler (R-5.2).
   await actAs(page, 'handler1');

@@ -33,6 +33,14 @@ function byUrgency(notifications: Notification[]) {
   };
 }
 
+/** My tasks in display order: unclaimed group tasks, then the viewer's own; each breached first, then oldest. */
+export function queueOrder(tasks: Task[], username: string, notifications: Notification[]) {
+  const sort = byUrgency(notifications);
+  const unclaimed = tasks.filter((t) => !t.assignee && t.candidateGroups.length > 0).sort(sort);
+  const assigned = tasks.filter((t) => t.assignee === username).sort(sort);
+  return { unclaimed, assigned, all: [...unclaimed, ...assigned] };
+}
+
 function RequestCell({ task, counts }: { task: Task; counts: Map<string, number> }) {
   if (!task.requestId) return null;
   const count = counts.get(task.requestId);
@@ -54,9 +62,7 @@ function MyTasks({ me }: { me: User }) {
 
   if (myTasks === undefined) return <Skeleton rows={4} label="Loading your tasks" />;
 
-  const sort = byUrgency(notifications);
-  const unclaimed = myTasks.filter((t) => !t.assignee && t.candidateGroups.length > 0).sort(sort);
-  const assigned = myTasks.filter((t) => t.assignee === me.username).sort(sort);
+  const { unclaimed, assigned } = queueOrder(myTasks, me.username, notifications);
   const shownUnclaimed = expanded ? unclaimed : unclaimed.slice(0, COLLAPSED);
   const groups = [...new Set(unclaimed.flatMap((t) => t.candidateGroups))].join(', ');
 

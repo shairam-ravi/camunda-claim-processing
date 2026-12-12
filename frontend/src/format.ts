@@ -32,6 +32,11 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
 
 const AMOUNT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** "1,450.00": for a column whose header names the currency. */
+export function formatNumber(amount: number): string {
+  return AMOUNT.format(amount);
+}
+
 /** "1,450.00 EUR". */
 export function formatAmount(amount: number, currency: string): string {
   return `${AMOUNT.format(amount)} ${currency}`;

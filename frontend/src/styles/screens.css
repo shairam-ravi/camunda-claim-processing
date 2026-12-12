@@ -73,3 +73,52 @@
 .request-cell { display: inline-flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; }
 .cell-sub-inline { font-size: var(--text-sm); color: var(--color-muted); }
 .cell-muted { color: var(--color-muted); font-size: var(--text-md); white-space: nowrap; }
+
+/* ---------- Focused task pages (UI-SPEC 4, 5.3) ---------- */
+
+.breadcrumb { display: flex; align-items: center; gap: var(--space-6); font-size: var(--text-md); }
+.breadcrumb a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-height); text-decoration: none; font-weight: var(--weight-medium); }
+.crumb-place { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-muted); }
+
+.focused { display: flex; flex-direction: column; gap: var(--space-4); }
+.task-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
+.task-head-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.task-eyebrow-row:empty { display: none; }
+.task-title { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+.task-title .eyebrow { font-size: var(--text-sm); font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); }
+.task-title .mono-id { font-size: var(--text-xl); }
+.task-meta { margin: 0; color: var(--color-ink-2); font-size: var(--text-md); }
+.task-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.reassign { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* Triage routing table */
+.triage { display: flex; flex-direction: column; gap: var(--space-3); }
+.triage-table .cell-check { width: var(--control-height); }
+.triage-table .claimant { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); color: var(--color-ink); }
+.triage-table th[scope='row'] { font-weight: var(--weight-regular); text-align: left; }
+.triage-table .cell-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.triage-table th:nth-child(3) { text-align: right; }
+.triage-table tr.has-error > * { background: var(--status-danger-bg); }
+.route-select { min-width: 12rem; }
+.route-select.is-auto { color: var(--color-muted); }
+.row-error { margin-top: var(--space-1); color: var(--status-danger-fg); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.sla-default { display: inline-flex; align-items: center; gap: var(--space-2); }
+.muted { color: var(--color-muted); }
+.sla-edit .sla-amount { width: 4.5rem; }
+.sla-amount.is-custom { font-weight: var(--weight-semibold); }
+
+.bulk-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-tint);
+}
+
+.triage-footer {
+  position: sticky; bottom: 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+.triage-summary { margin: 0; flex: 1; text-align: center; color: var(--color-ink-2); font-size: var(--text-md); }

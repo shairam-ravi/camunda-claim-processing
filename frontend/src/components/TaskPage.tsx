@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, TASK, type ClaimView, type RouteInput, type TaskDetail, type User } from '../api';
+import { api, ApiError, TASK, type ClaimView, type TaskDetail, type User } from '../api';
 import { messageOf } from '../usePolling';
 import { displayName } from '../users';
 import { DecisionForm } from './DecisionForm';
-import { TriageForm } from './TriageForm';
+import { ReassignControl } from './ReassignControl';
+import { TriagePage } from './TriagePage';
+import { ErrorBanner, Skeleton, useToast } from './ui';
 
 /**
  * One task: claim it (admins, triage), reassign it (admins), and complete it with the form its
@@ -21,7 +23,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [reassignTo, setReassignTo] = useState('');
+  const toast = useToast();
 
   const load = () =>
     api.task(taskKey).then((d) => { setDetail(d); setError(null); }).catch((e) => setError(messageOf(e)));
@@ -55,10 +57,14 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     setMessage(null);
     try {
       await action();
-      setMessage(success);
-      if (finished) setDone(true);
-      else if (expectAssignee) await loadUntilAssignee(expectAssignee);
-      else await load();
+      if (finished) {
+        setMessage(success);
+        setDone(true);
+      } else {
+        toast.show(success);
+        if (expectAssignee) await loadUntilAssignee(expectAssignee);
+        else await load();
+      }
     } catch (e) {
       setMessage(`Failed: ${messageOf(e)}`);
     } finally {
@@ -66,15 +72,27 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     }
   };
 
-  if (error) return <section><h1>Task</h1><p className="error">{error}</p><a href="#/tasks">Back to my tasks</a></section>;
-  if (!detail) return <p>Loading…</p>;
+  if (error) {
+    return (
+      <ErrorBanner message={error} onRetry={() => void load()}>
+        <a href="#/tasks" className="btn btn--secondary">Back to my tasks</a>
+      </ErrorBanner>
+    );
+  }
+  if (!detail) return <Skeleton rows={4} label="Loading the task" />;
 
   const { task, request, claims } = detail;
   const mine = task.assignee === me.username;
   const isAdmin = me.role === 'ADMIN';
-  // Triage, manual review and outcome approval are admin steps (R-3, R-5.1, R-5.3).
-  const adminStep = task.elementId !== TASK.VERIFY;
   const claim = task.claimId ? claims.find((c) => String(c.id) === task.claimId) : undefined;
+
+  const claimIt = () => act(() => api.claimTask(task.key), 'You claimed the task.', false, me.username);
+  const reassign = (to: string) =>
+    act(() => api.assignTask(task.key, to), `Reassigned to ${displayName(users, to)}.`, false, to);
+
+  if (task.elementId === TASK.TRIAGE) {
+    return <TriagePage detail={detail} me={me} users={users} busy={busy} onClaim={claimIt} onReassign={reassign} />;
+  }
 
   if (done) {
     return (
@@ -86,7 +104,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
     );
   }
 
-  const complete = (body: { routes?: RouteInput[]; decision?: string; reason?: string }, success: string) =>
+  const complete = (body: { decision?: string; reason?: string }, success: string) =>
     act(() => api.completeTask(task.key, body), success, true);
 
   return (
@@ -100,36 +118,14 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
       <p>Assignee: {task.assignee ? displayName(users, task.assignee) : 'unassigned'}</p>
       {task.candidateGroups.length > 0 && <p>Group: {task.candidateGroups.join(', ')}</p>}
 
-      <div className="actions">
-        {!task.assignee && isAdmin && task.elementId === TASK.TRIAGE && (
-          <button type="button" disabled={busy} onClick={() => act(() => api.claimTask(task.key), 'You claimed the task.', false, me.username)}>
-            Claim task
-          </button>
-        )}
-        {isAdmin && (
-          <>
-            <select aria-label="Reassign to" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}>
-              <option value="">Reassign to…</option>
-              {users.filter((u) => u.username !== task.assignee && (!adminStep || u.role === 'ADMIN')).map((u) => (
-                <option key={u.username} value={u.username}>{u.displayName}</option>
-              ))}
-            </select>
-            <button type="button" disabled={busy || !reassignTo}
-              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${displayName(users, reassignTo)}.`, false, reassignTo)}>
-              Reassign
-            </button>
-          </>
-        )}
-      </div>
+      {isAdmin && (
+        <div className="actions">
+          <ReassignControl task={task} users={users} busy={busy} onReassign={reassign} />
+        </div>
+      )}
       {message && <p className="message">{message}</p>}
 
       {!mine && <p className="note">Only the assignee can complete this task.</p>}
-
-      {mine && task.elementId === TASK.TRIAGE && (
-        <TriageForm claims={claims} users={users} busy={busy}
-          onSubmit={(routes) => complete({ routes },
-            routes.length === 0 ? 'Request rejected: no claims were routed.' : `Triage complete: ${routes.length} claim(s) routed.`)} />
-      )}
 
       {(task.elementId === TASK.VERIFY || task.elementId === TASK.REVIEW) && claim && (
         <>
@@ -153,7 +149,7 @@ export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
         </>
       )}
 
-      {task.elementId !== TASK.TRIAGE && task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} users={users} />}
+      {task.elementId !== TASK.APPROVE_OUTCOME && !claim && <ClaimTable claims={claims} users={users} />}
     </section>
   );
 }

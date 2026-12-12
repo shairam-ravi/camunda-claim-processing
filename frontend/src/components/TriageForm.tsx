@@ -1,96 +1,194 @@
 import { useState } from 'react';
 import type { ClaimView, RouteInput, User } from '../api';
+import { formatAmount, formatNumber } from '../format';
 import {
-  describeDuration, initialDrafts, SLA_UNITS, toRoutes, validateDrafts, type Mode, type RouteDraft, type SlaUnit,
+  AUTO, completeBlocker, describeDuration, initialDrafts, isPerson, SKIP, SLA_UNITS, summarize, toRoutes,
+  validateDrafts, type RouteDraft, type SlaUnit,
 } from '../triage';
+import { Button, ConfirmDialog, DataTable, Flag, MonoId } from './ui';
 
 interface Props {
+  requestRef: string;
   claims: ClaimView[];
   users: User[];
-  onSubmit: (routes: RouteInput[]) => void | Promise<void>;
+  onComplete: (routes: RouteInput[]) => void | Promise<void>;
+  /** Completes triage with no routes, which rejects the request (R-3.2). */
+  onReject: () => void | Promise<void>;
   busy?: boolean;
+  /** Until the task is the viewer's: nothing can be changed or submitted (R-6). */
+  readOnly?: boolean;
+  /** Backend validation messages by claim id. */
+  serverErrors?: Record<number, string>;
 }
 
-/** R-3: route each claim to AUTO or MANUAL (with an assignee), or leave it out. */
-export function TriageForm({ claims, users, onSubmit, busy = false }: Props) {
+/**
+ * UI-SPEC 5.3, R-3: route each claim to the rules, to a person (manual verification), or leave it
+ * out (the claim is cancelled). One Route-to select per row; bulk routing for selected rows.
+ */
+export function TriageForm({
+  requestRef, claims, users, onComplete, onReject, busy = false, readOnly = false, serverErrors = {},
+}: Props) {
   const [drafts, setDrafts] = useState<RouteDraft[]>(() => initialDrafts(claims));
-  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [editingSla, setEditingSla] = useState<Set<number>>(new Set());
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkRoute, setBulkRoute] = useState(AUTO);
+  const [rejecting, setRejecting] = useState(false);
+
+  const byId = new Map(claims.map((c) => [c.id, c]));
+  const byNumberId = new Map(claims.map((c) => [c.id, c.claimNumber]));
+  const nameOf = (u: string) => users.find((x) => x.username === u)?.displayName ?? u;
+  const errors = validateDrafts(drafts);
+  const blocker = completeBlocker(drafts);
+  const currencies = new Set(drafts.map((d) => byId.get(d.claimId)!.currency));
+  const sharedCurrency = currencies.size === 1 ? [...currencies][0] : null;
 
   const update = (claimId: number, change: Partial<RouteDraft>) =>
     setDrafts((all) => all.map((d) => (d.claimId === claimId ? { ...d, ...change } : d)));
+  const toggle = (set: Set<number>, id: number) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  };
+  const allSelected = drafts.length > 0 && selected.size === drafts.length;
 
-  const routedCount = drafts.filter((d) => d.mode !== 'SKIP').length;
+  const routeOptions = (
+    <>
+      <option value={AUTO}>Auto (rules)</option>
+      {users.map((u) => <option key={u.username} value={u.username}>{u.displayName}</option>)}
+      <option value={SKIP}>Don't route (cancel claim)</option>
+    </>
+  );
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const found = validateDrafts(drafts);
-    setErrors(found);
-    if (Object.keys(found).length === 0) void onSubmit(toRoutes(drafts));
+    if (!blocker) void onComplete(toRoutes(drafts));
   };
-
-  const byId = new Map(claims.map((c) => [c.id, c]));
 
   return (
     <form onSubmit={submit} className="triage" noValidate>
-      {drafts.length === 0 && (
-        <p className="note">This request has no claims to route. Completing triage rejects it (R-3.2).</p>
+      {selected.size > 0 && !readOnly && (
+        <div className="bulk-strip">
+          <span>{selected.size} selected</span>
+          <select aria-label="Route selected claims to" value={bulkRoute} onChange={(e) => setBulkRoute(e.target.value)}>
+            {routeOptions}
+          </select>
+          <Button variant="secondary" small
+            onClick={() => setDrafts((all) => all.map((d) => (selected.has(d.claimId) ? { ...d, route: bulkRoute } : d)))}>
+            Apply
+          </Button>
+          <Button variant="ghost" small onClick={() => setSelected(new Set())}>Clear</Button>
+        </div>
       )}
-      <table>
-        <thead>
-          <tr><th>Claim</th><th>Type</th><th>Claimant</th><th>Amount</th><th>Route</th><th>Assignee</th><th>SLA (leave empty for the default)</th></tr>
-        </thead>
-        <tbody>
+
+      {drafts.length === 0 ? (
+        <p className="note">This request has no claims to route.</p>
+      ) : (
+        <DataTable label="Claims to route" className="triage-table" columns={[
+          <input key="all" type="checkbox" aria-label="Select all claims" checked={allSelected} disabled={readOnly}
+            onChange={() => setSelected(allSelected ? new Set() : new Set(drafts.map((d) => d.claimId)))} />,
+          'Claim', sharedCurrency ? `Amount (${sharedCurrency})` : 'Amount', 'Route to', 'SLA',
+        ]}>
           {drafts.map((d) => {
             const c = byId.get(d.claimId)!;
+            const error = errors[d.claimId] ?? serverErrors[d.claimId];
+            const duplicate = c.duplicateOf !== null && byNumberId.get(c.duplicateOf);
             return (
-              <tr key={d.claimId} className={errors[d.claimId] ? 'has-error' : undefined}>
-                <td>
-                  {c.claimNumber}
-                  {c.duplicateOf !== null && <div className="flag">possible duplicate of claim {c.duplicateOf}</div>}
-                  {errors[d.claimId] && <div className="error">{errors[d.claimId]}</div>}
+              <tr key={d.claimId} className={error ? 'has-error' : undefined}>
+                <td className="cell-check">
+                  <input type="checkbox" aria-label={`Select ${c.claimNumber}`} checked={selected.has(d.claimId)}
+                    disabled={readOnly} onChange={() => setSelected((s) => toggle(s, d.claimId))} />
                 </td>
-                <td>{c.claimType}</td>
-                <td>{c.claimantName}</td>
-                <td>{c.amount} {c.currency}</td>
+                <th scope="row" className="cell-claim">
+                  <div className="claimant">
+                    <span>{c.claimantName}</span>
+                    {c.duplicateOf !== null && (
+                      <Flag>{duplicate ? `Possible duplicate of ${duplicate}` : 'Possible duplicate'}</Flag>
+                    )}
+                  </div>
+                  <div className="cell-sub">
+                    <MonoId value={c.claimNumber} /> · {c.claimType}{c.claimantRef && <> · {c.claimantRef}</>}
+                  </div>
+                  {error && <div className="row-error">{error}</div>}
+                </th>
+                <td className="cell-amount">
+                  {sharedCurrency ? formatNumber(c.amount) : formatAmount(c.amount, c.currency)}
+                </td>
                 <td>
-                  <select aria-label={`Route for ${c.claimNumber}`} value={d.mode}
-                    onChange={(e) => update(d.claimId, { mode: e.target.value as Mode })}>
-                    <option value="AUTO">Auto (rules)</option>
-                    <option value="MANUAL">Manual</option>
-                    <option value="SKIP">Don't route</option>
+                  <select aria-label={`Route ${c.claimNumber} to`} value={d.route} disabled={readOnly}
+                    className={d.route === AUTO ? 'route-select is-auto' : 'route-select'}
+                    onChange={(e) => update(d.claimId, { route: e.target.value })}>
+                    {routeOptions}
                   </select>
                 </td>
-                <td>
-                  {d.mode === 'MANUAL' && (
-                    <select aria-label={`Assignee for ${c.claimNumber}`} value={d.assignee}
-                      onChange={(e) => update(d.claimId, { assignee: e.target.value })}>
-                      <option value="">Choose…</option>
-                      {users.map((u) => (
-                        <option key={u.username} value={u.username}>{u.displayName} ({u.role.toLowerCase()})</option>
-                      ))}
-                    </select>
-                  )}
-                </td>
-                <td>
-                  {d.mode !== 'SKIP' && (
-                    <div className="sla">
-                      <input aria-label={`SLA for ${c.claimNumber}`} type="number" min={1} step={1}
-                        inputMode="numeric" className="sla-amount" value={d.slaAmount}
-                        onChange={(e) => update(d.claimId, { slaAmount: e.target.value })} />
-                      <select aria-label={`SLA unit for ${c.claimNumber}`} value={d.slaUnit}
-                        onChange={(e) => update(d.claimId, { slaUnit: e.target.value as SlaUnit })}>
-                        {SLA_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-                      </select>
-                      <div className="note">Default: {describeDuration(c.defaultSla)}</div>
-                    </div>
-                  )}
+                <td className="cell-sla">
+                  <SlaCell draft={d} claim={c} readOnly={readOnly}
+                    editing={editingSla.has(d.claimId) || d.slaAmount !== ''}
+                    onEdit={() => setEditingSla((s) => toggle(s, d.claimId))}
+                    onReset={() => {
+                      update(d.claimId, { slaAmount: '' });
+                      setEditingSla((s) => { const n = new Set(s); n.delete(d.claimId); return n; });
+                    }}
+                    onChange={(change) => update(d.claimId, change)} />
                 </td>
               </tr>
             );
           })}
-        </tbody>
-      </table>
-      <button type="submit" disabled={busy}>{routedCount === 0 ? 'Reject request' : 'Complete triage'}</button>
+        </DataTable>
+      )}
+
+      {!readOnly && (
+        <div className="triage-footer">
+          <Button variant="link-danger" disabled={busy} onClick={() => setRejecting(true)}>Reject whole request…</Button>
+          <p className="triage-summary" aria-live="polite">{summarize(drafts, nameOf)}</p>
+          <Button type="submit" disabled={busy || blocker !== null} disabledReason={busy ? undefined : blocker ?? undefined}>
+            Complete triage
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog open={rejecting} title={`Reject request ${requestRef}?`} confirmLabel="Reject request" busy={busy}
+        onConfirm={() => { setRejecting(false); void onReject(); }} onCancel={() => setRejecting(false)}>
+        No claims will be verified. All its claims are cancelled and the request is closed as rejected.
+      </ConfirmDialog>
     </form>
+  );
+}
+
+function SlaCell({ draft, claim, editing, readOnly, onEdit, onReset, onChange }: {
+  draft: RouteDraft;
+  claim: ClaimView;
+  editing: boolean;
+  readOnly: boolean;
+  onEdit: () => void;
+  onReset: () => void;
+  onChange: (change: Partial<RouteDraft>) => void;
+}) {
+  if (draft.route === SKIP) return <span className="muted">—</span>;
+  const fallback = describeDuration(claim.defaultSla);
+
+  if (!editing || readOnly) {
+    return (
+      <span className="sla-default">
+        <span className="muted">{isPerson(draft.route) ? fallback : `If rules need review: ${fallback}`}</span>
+        {!readOnly && (
+          <Button variant="ghost" small aria-label={`Edit SLA for ${claim.claimNumber}`} onClick={onEdit}>Edit</Button>
+        )}
+      </span>
+    );
+  }
+  return (
+    <div className="sla sla-edit">
+      <input aria-label={`SLA for ${claim.claimNumber}`} type="text" inputMode="numeric"
+        className={draft.slaAmount ? 'sla-amount is-custom' : 'sla-amount'} placeholder="" value={draft.slaAmount}
+        onChange={(e) => onChange({ slaAmount: e.target.value })} />
+      <select aria-label={`SLA unit for ${claim.claimNumber}`} value={draft.slaUnit}
+        onChange={(e) => onChange({ slaUnit: e.target.value as SlaUnit })}>
+        {SLA_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+      </select>
+      <Button variant="ghost" small aria-label={`Use default SLA for ${claim.claimNumber}`} onClick={onReset}>
+        Use default
+      </Button>
+      <span className="note">Default: {fallback}</span>
+    </div>
   );
 }

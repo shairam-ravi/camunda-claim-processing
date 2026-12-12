@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { actingUser, api, type User } from './api';
 import { NotificationBell } from './components/NotificationBell';
 import { RequestsPage } from './components/RequestsPage';
-import { TaskList } from './components/TaskList';
+import { queueOrder, TaskList } from './components/TaskList';
 import { TaskPage } from './components/TaskPage';
 import { UserSwitcher } from './components/UserSwitcher';
 import { ToastProvider } from './components/ui';
@@ -64,9 +64,7 @@ export function App() {
   let page: ReactNode;
   if (taskMatch) {
     title = (
-      <nav aria-label="Breadcrumb" className="breadcrumb">
-        <a href="#/tasks">My tasks</a> <span aria-hidden="true">/</span> <span>Task</span>
-      </nav>
+      <TaskCrumb taskKey={Number(taskMatch[1])} me={me} />
     );
     page = <TaskPage key={`${me.username}-${taskMatch[1]}`} taskKey={Number(taskMatch[1])} me={me} users={users} />;
   } else if (route === '#/requests') {
@@ -151,5 +149,25 @@ function AdminsOnly() {
       <p>Only admins can see this page.</p>
       <a href="#/tasks">Go to My tasks</a>
     </section>
+  );
+}
+
+/** UI-SPEC 4: back to My tasks, this task's place in it, and the next task. */
+function TaskCrumb({ taskKey, me }: { taskKey: number; me: User }) {
+  const { myTasks, notifications } = useLive();
+  const queue = queueOrder(myTasks ?? [], me.username, notifications).all;
+  const i = queue.findIndex((t) => t.key === taskKey);
+  return (
+    <nav aria-label="Breadcrumb" className="breadcrumb">
+      <a href="#/tasks" className="crumb-back"><span aria-hidden="true">←</span> My tasks</a>
+      {i >= 0 && (
+        <span className="crumb-place">
+          <span>Task {i + 1} of {queue.length}</span>
+          {i + 1 < queue.length && (
+            <a href={`#/task/${queue[i + 1].key}`} aria-label="Next task">Next <span aria-hidden="true">→</span></a>
+          )}
+        </span>
+      )}
+    </nav>
   );
 }

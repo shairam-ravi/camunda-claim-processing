@@ -202,6 +202,12 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
   - **SLA-breach times** come from the viewer's own SLA_BREACH and TRIAGE_OVERDUE notifications for that task. Claims use `slaBreached` as the authoritative flag. A decided claim with `slaBreached` counts as decided late.
   - **Derived in the frontend:** task claim counts are joined from `GET /api/requests` by reference. Request paging ("Showing 20 of N", Load more) works over the latest 100 the API returns. Filter counts are computed in the browser. Triage 400s are mapped to rows by their `Claim <id>:` prefix.
   - **Read state stays in the browser** (DEC-17), per notification id. From the notifications slice on, an item is marked read when clicked or with Mark all read, not just by opening the bell.
+  - **Triage (slice 5):**
+    - Rejecting is only done through "Reject whole request…", with a confirmation. When every claim is set to "Don't route", Complete triage is disabled and its reason points there. Before, the submit button changed its label to "Reject request".
+    - The duplicate flag names the earlier claim's number when that claim is in the same request, and says just "Possible duplicate" otherwise. `duplicateOf` is an internal id, which means nothing to a user.
+    - A 404 when completing means someone else completed the task meanwhile, because the facade only lists open tasks. It gets the same "Back to my tasks" banner as a 409. Usernames in backend messages are shown as display names.
+    - Reassigning asks for confirmation on every task page, not only triage, because the control is shared.
+    - "Task n of N · Next" in the breadcrumb follows the My tasks order (unclaimed first, then your own; each breached first, then oldest). It's left out when the task isn't in your My tasks list, for example another admin's task.
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.
