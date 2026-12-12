@@ -1,4 +1,4 @@
-package com.example.claims;
+package com.claimprocessing;
 
 import io.camunda.client.annotation.Deployment;
 import org.springframework.boot.SpringApplication;

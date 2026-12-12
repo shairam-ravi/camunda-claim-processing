@@ -11,7 +11,7 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.example</groupId>
+  <groupId>com.claimprocessing</groupId>
   <artifactId>claims</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>claims</name>

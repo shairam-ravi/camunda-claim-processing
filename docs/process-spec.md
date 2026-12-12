@@ -9,7 +9,7 @@ The `bpmn-modeler` skill generates and maintains this file. The source of truth 
 | `claim-verification` | `backend/src/main/resources/camunda/claim-verification.bpmn` | Verification engine · Claims handler · Claims admin |
 | `auto-verify-generic` / `-insurance` / `-expense` | `backend/src/main/resources/camunda/*.dmn` | n/a (DMN, hit policy FIRST, catch-all row last) |
 
-CPT classes: `ClaimRequestProcessTest` (CRP), `ClaimVerificationProcessTest` (CVP) and `AutoVerifyRulesTest` (AVR), all in `backend/src/test/java/com/example/claims/process/`.
+CPT classes: `ClaimRequestProcessTest` (CRP), `ClaimVerificationProcessTest` (CVP) and `AutoVerifyRulesTest` (AVR), all in `backend/src/test/java/com/claimprocessing/process/`.
 
 ## Traceability
 | Req | Behaviour (one line) | BPMN elements (ids) | CPT test | Job types | Status |

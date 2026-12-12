@@ -1,4 +1,4 @@
-package com.example.claims.process;
+package com.claimprocessing.process;
 
 import io.camunda.client.CamundaClient;
 import io.camunda.client.api.response.ProcessInstanceEvent;

@@ -1,11 +1,11 @@
-package com.example.claims.process;
+package com.claimprocessing.process;
 
-import static com.example.claims.process.ProcessTestSupport.REQUEST_PROCESS;
-import static com.example.claims.process.ProcessTestSupport.VERIFICATION_PROCESS;
-import static com.example.claims.process.ProcessTestSupport.completeTaskListenerJobs;
-import static com.example.claims.process.ProcessTestSupport.publishCancel;
-import static com.example.claims.process.ProcessTestSupport.route;
-import static com.example.claims.process.ProcessTestSupport.start;
+import static com.claimprocessing.process.ProcessTestSupport.REQUEST_PROCESS;
+import static com.claimprocessing.process.ProcessTestSupport.VERIFICATION_PROCESS;
+import static com.claimprocessing.process.ProcessTestSupport.completeTaskListenerJobs;
+import static com.claimprocessing.process.ProcessTestSupport.publishCancel;
+import static com.claimprocessing.process.ProcessTestSupport.route;
+import static com.claimprocessing.process.ProcessTestSupport.start;
 import static io.camunda.process.test.api.CamundaAssert.assertThat;
 import static io.camunda.process.test.api.assertions.UserTaskSelectors.byElementId;
 import static org.assertj.core.api.Assertions.assertThat;

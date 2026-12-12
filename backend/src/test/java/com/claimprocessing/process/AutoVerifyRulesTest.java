@@ -1,4 +1,4 @@
-package com.example.claims.process;
+package com.claimprocessing.process;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
