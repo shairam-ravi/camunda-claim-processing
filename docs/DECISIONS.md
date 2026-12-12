@@ -32,6 +32,7 @@ Short records of why the system is built the way it is. Each entry says what was
 - **Decision:** The UI has an "acting as" switcher. Each request carries an `X-User` header, and the backend looks up the role in `app_user`. Admin-only endpoints return 403 for handlers. The backend talks to Camunda with one service client.
 - **Production:** Spring Security with OIDC/SSO. Roles come from token claims. The `X-User` filter is replaced by the authenticated principal, and nothing else changes.
 - **Risk accepted:** anyone can act as anyone. This is fine for a local demo only.
+  - `GET /api/users` is open without `X-User` (decided 2026-12-12): the switcher needs the user list before anyone is chosen. It returns usernames, display names and roles only, and adds no risk beyond act-as itself, since any of those names can be sent as `X-User` anyway. With production auth it goes behind login like everything else.
 
 ## DEC-6 Notifications by polling (MVP); SSE design kept for production
 - **MVP:** Workers write `notification` rows, which are idempotent on `(recipient, type, task_key)`. The UI polls `GET /api/notifications?afterId=<last>` and the task lists every 5 seconds. Email goes through the `EmailSender` interface, implemented by `LoggingEmailSender`.
@@ -140,7 +141,7 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 
 ## DEC-17 Frontend and read endpoints (step 8)
 - **Read endpoints:** `GET /api/requests` lists the 100 most recent requests, newest first, with status and claim count, for any active user. `GET /api/users` lists active users, admins first.
-- **`GET /api/users` needs no `X-User`:** the "acting as" switcher must load before anyone is chosen. It exposes usernames, display names and roles only (no email). With act-as, anyone can be anyone anyway (DEC-5); real login (OIDC) would put it behind authentication.
+- **`GET /api/users` needs no `X-User`:** see DEC-5 (risk accepted with act-as).
 - **Pages:** hash routes (`#/requests`, `#/tasks`, `#/all-tasks`, `#/task/<key>`), so no router library. The dev server proxies `/api` to the backend on 8081, so no CORS setup.
 - **Forms:** the triage form checks the same rules as `TriageService` (MANUAL needs an assignee, SLA is a positive ISO-8601 duration) for immediate feedback; the backend stays the authority. Routing no claims turns the button into "Reject request" (R-3.2). Claims set to "Don't route" are left out, so the backend cancels them.
 - **Notifications (R-4):** the bell polls every 5 s with `afterId`. "Unread" is the highest id seen, kept in the browser per user, because marking read on the server isn't in the plan.
