@@ -14,6 +14,7 @@ import com.claimprocessing.claims.Channel;
 import com.claimprocessing.claims.ClaimRepository;
 import com.claimprocessing.claims.ClaimRequestRepository;
 import com.claimprocessing.claims.RequestStatus;
+import com.claimprocessing.claims.RequestStatusService;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({TestcontainersConfiguration.class, RequestIntakeService.class, CsvClaimParser.class, IntakeProperties.class})
+@Import({TestcontainersConfiguration.class, RequestIntakeService.class, CsvClaimParser.class, IntakeProperties.class,
+    RequestStatusService.class})
 @TestPropertySource(properties = {"claims.triage-sla=PT2M", "claims.outcome-sla=PT3M"})
 class RequestIntakeServiceTest {
 
@@ -105,6 +107,19 @@ class RequestIntakeServiceTest {
         .containsEntry("requestId", result.referenceNo())
         .containsEntry("triageSla", "PT2M")
         .containsEntry("outcomeSla", "PT3M");
+  }
+
+  @Test
+  @DisplayName("O-1: intake audits the request's receipt (by the sender) and its move to triage")
+  void auditsReceiptAndTriage() {
+    var result = intake.ingest(upload(THREE_CLAIMS));
+
+    var saved = requests.findByReferenceNo(result.referenceNo()).orElseThrow();
+    assertThat(jdbc.queryForList(
+            "select coalesce(from_status, '-') || '>' || to_status || ':' || actor from request_event"
+                + " where request_id = ? order by id",
+            String.class, saved.getId()))
+        .containsExactly("->RECEIVED:admin1", "RECEIVED>TRIAGE:system");
   }
 
   @Test
@@ -191,6 +206,7 @@ class RequestIntakeServiceTest {
     assertThat(requests.count()).isZero();
     assertThat(jdbc.queryForObject("select count(*) from claim", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("select count(*) from request_document", Integer.class)).isZero();
+    assertThat(jdbc.queryForObject("select count(*) from request_event", Integer.class)).isZero();
   }
 
   @Test

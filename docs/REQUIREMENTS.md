@@ -32,6 +32,7 @@ Scope is the **1.5-day MVP** in `docs/PLAN.md`. Items marked **[Deferred]** are 
 - **R-3** In triage, the admin routes **each claim** either to **automatic verification** or to **manual verification** by one named user. The person a claim is assigned to is responsible for verifying it.
 - **R-3.1** Only active users with the handler or admin role can be assigned.
 - **R-3.2** If the admin routes no claims, the request is rejected.
+  - *Clarification (2026-12-12):* the claims of a rejected request are marked **cancelled**, each with an audit event, so no claim of a closed request stays open (DEC-13).
 - **R-3.3** An admin can cancel a request at any time.
   - **Before any decision is recorded** (during triage or verification): all open verification work ends, and the claims are marked cancelled.
   - **After decisions are recorded** (during outcome approval): every recorded decision is **reverted** (BPMN compensation) and audited, then the request is cancelled.
@@ -55,4 +56,5 @@ Scope is the **1.5-day MVP** in `docs/PLAN.md`. Items marked **[Deferred]** are 
 
 ### Operations
 - **O-1** Every change of status or assignment, and every decision recorded or reverted, is written to an append-only audit log.
+  - *Clarification (2026-12-12):* this covers **request** status changes as well as claim changes. Claim events go to `claim_event`; request status changes go to `request_event` (from, to, actor, job key), starting with the request's receipt (DEC-14).
 - **O-2** Workers are idempotent, so a retried job has no side effects. A technical failure becomes an incident after 3 retries.

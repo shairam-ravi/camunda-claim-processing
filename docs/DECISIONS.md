@@ -89,7 +89,17 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 - **Request status:** `record-decision` moves the request to `AWAITING_APPROVAL`, from `TRIAGE` or `IN_VERIFICATION` only. It does this with a targeted update, so parallel multi-instance jobs can't overwrite each other. Recording only starts once every verification child has finished.
 - **Claims at the end:** `mark-request-cancelled` (R-3.3) **and** `mark-request-rejected` (R-3.2) set every open claim to `CANCELLED`, each with a `CANCELLED` audit event. That way no claim of a closed request stays `RECEIVED`.
 - **Tests:** the path CPT classes turn off the real workers (`camunda.client.worker.defaults.enabled=false`), so only their mocks take jobs. `ClaimRequestWorkersProcessTest` runs the real workers end to end.
-- **Not audited yet:** request-level status changes. `claim_event` is per claim and there's no request audit table in the V1 schema. So O-1 is met for claims but not yet for request status changes. Closing that gap needs a schema change, which means a plan change and approval first.
+- **Request status changes** are audited too. This was a gap at first; DEC-14 closes it.
+
+## DEC-14 Request status audit (`request_event`)
+- **Decision:** Flyway V2 adds `request_event (request_id, from_status, to_status, actor, job_key, created_at)`, with unique `(request_id, to_status, job_key)`. Only `claims.RequestStatusService` writes it.
+- **One door for status changes.** `ClaimRequest.applyStatus` is package-private, so code outside the `claims` package can't change a request's status without writing the audit row. The compiler enforces this, so we don't need a convention or a review check.
+  - `received(request, actor)`: the creation row (`null → RECEIVED`). The actor is the sender or uploader.
+  - `change(request, to, actor, jobKey)`: for a loaded request. The audit row is inserted first with `on conflict do nothing`, then the status is set (O-2). If the request is already in `to`, nothing changes.
+  - `changeIfIn(ref, from, to, actor, jobKey)`: for parallel multi-instance jobs such as `record-decision`. It locks the row and re-checks the status in one statement (`with … for update … update … returning` the old status). Exactly one job wins and writes the row. This is tested with two concurrent jobs.
+- **Who appears as actor:** the sender or uploader for receipt, `system` for intake's move to triage and for every worker, and later the admin for triage completion (step 7).
+- **Test fixtures** set status with plain SQL, so the audit assertions see only the rows written by the code under test.
+- **Production:** the same table. Add a request-history view in the UI and keep the table if the audit has to be exported.
 
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**

@@ -80,14 +80,14 @@ public class ClaimRequest {
     updatedAt = Instant.now();
   }
 
-  /** The process is running and the request waits in the admin tasklist (R-2). */
-  public void startedTriage(long processInstanceKey, boolean needsReview) {
+  /** Its process has started (R-1.4). The move to TRIAGE goes through {@link RequestStatusService}. */
+  public void processStarted(long processInstanceKey, boolean needsReview) {
     this.processInstanceKey = processInstanceKey;
     this.needsReview = needsReview;
-    this.status = RequestStatus.TRIAGE;
   }
 
-  public void setStatus(RequestStatus status) {
+  /** Package-private: only {@link RequestStatusService} changes status, so every change is audited (O-1). */
+  void applyStatus(RequestStatus status) {
     this.status = status;
   }
 

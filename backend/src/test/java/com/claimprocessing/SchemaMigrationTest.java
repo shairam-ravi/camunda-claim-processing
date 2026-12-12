@@ -54,7 +54,20 @@ class SchemaMigrationTest {
             String.class);
     assertThat(tables)
         .contains(
-            "claim_request", "claim", "claim_type_def", "claim_event", "app_user", "notification");
+            "claim_request", "claim", "claim_type_def", "claim_event", "app_user", "notification",
+            "request_event");
+  }
+
+  @Test
+  @DisplayName("O-1, O-2: request_event (request_id, to_status, job_key) is unique")
+  void requestEventIdempotencyKey() {
+    long requestId = newRequest(null);
+    String insert =
+        "insert into request_event (request_id, from_status, to_status, actor, job_key)"
+            + " values (?, 'AWAITING_APPROVAL', 'COMPLETED', 'system', 42)";
+    jdbc.update(insert, requestId);
+    assertThatThrownBy(() -> jdbc.update(insert, requestId))
+        .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test

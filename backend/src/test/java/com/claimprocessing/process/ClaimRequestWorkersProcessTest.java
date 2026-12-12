@@ -64,9 +64,8 @@ class ClaimRequestWorkersProcessTest {
     jdbc = new JdbcTemplate(dataSource);
     jdbc.update("delete from claim_request");
     ref = "REQ-IT-" + System.nanoTime();
-    var request = new ClaimRequest(ref, Channel.UPLOAD, "admin1", null, null);
-    request.startedTriage(1L, false); // as intake leaves it (R-1.4)
-    long requestId = requests.save(request).getId();
+    long requestId = requests.save(new ClaimRequest(ref, Channel.UPLOAD, "admin1", null, null)).getId();
+    jdbc.update("update claim_request set status = 'TRIAGE' where id = ?", requestId); // as intake leaves it
     claimIds = List.of(newClaim(requestId, "CN-1"), newClaim(requestId, "CN-2"), newClaim(requestId, "CN-3"));
   }
 
@@ -150,6 +149,10 @@ class ClaimRequestWorkersProcessTest {
       assertThat(c.getDecidedAt()).isNull();
     });
     assertThat(requests.findByReferenceNo(ref).orElseThrow().getStatus()).isEqualTo(RequestStatus.CANCELLED);
+    assertThat(jdbc.queryForList(
+            "select from_status || '>' || to_status from request_event order by id", String.class))
+        .as("O-1: every request status change audited")
+        .containsExactly("TRIAGE>AWAITING_APPROVAL", "AWAITING_APPROVAL>CANCELLED");
   }
 
   @Test

@@ -9,6 +9,7 @@ import com.claimprocessing.claims.ClaimRequest;
 import com.claimprocessing.claims.ClaimRequestRepository;
 import com.claimprocessing.claims.ClaimStatus;
 import com.claimprocessing.claims.RequestStatus;
+import com.claimprocessing.claims.RequestStatusService;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -34,11 +35,14 @@ public class DecisionService {
   private final ClaimRequestRepository requests;
   private final ClaimRepository claims;
   private final ClaimEvents events;
+  private final RequestStatusService statuses;
 
-  public DecisionService(ClaimRequestRepository requests, ClaimRepository claims, ClaimEvents events) {
+  public DecisionService(ClaimRequestRepository requests, ClaimRepository claims, ClaimEvents events,
+      RequestStatusService statuses) {
     this.requests = requests;
     this.claims = claims;
     this.events = events;
+    this.statuses = statuses;
   }
 
   @Transactional
@@ -68,9 +72,10 @@ public class DecisionService {
     }
 
     claim.recordDecision(result.decision(), result.reason(), result.decidedBy(), Instant.now());
-    // Record decision only starts once every verification child has finished.
-    requests.moveStatus(requestId, EnumSet.of(RequestStatus.TRIAGE, RequestStatus.IN_VERIFICATION),
-        RequestStatus.AWAITING_APPROVAL, Instant.now());
+    // Record decision only starts once every verification child has finished. Parallel instances
+    // race here; exactly one makes (and audits) the change.
+    statuses.changeIfIn(requestId, EnumSet.of(RequestStatus.TRIAGE, RequestStatus.IN_VERIFICATION),
+        RequestStatus.AWAITING_APPROVAL, RequestStatusService.SYSTEM, jobKey);
     log.info("Request {} claim {}: {} by {} recorded", requestId, claim.getId(), result.decision(), actor);
   }
 

@@ -7,6 +7,8 @@ import com.claimprocessing.claims.ClaimRequest;
 import com.claimprocessing.claims.ClaimRequestRepository;
 import com.claimprocessing.claims.RequestDocument;
 import com.claimprocessing.claims.RequestDocumentRepository;
+import com.claimprocessing.claims.RequestStatus;
+import com.claimprocessing.claims.RequestStatusService;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -40,6 +42,7 @@ public class RequestIntakeService {
   private final CsvClaimParser parser;
   private final ProcessStarter processStarter;
   private final IntakeProperties properties;
+  private final RequestStatusService statuses;
   private final SecureRandom random = new SecureRandom();
 
   public RequestIntakeService(
@@ -48,7 +51,9 @@ public class RequestIntakeService {
       RequestDocumentRepository documents,
       CsvClaimParser parser,
       ProcessStarter processStarter,
-      IntakeProperties properties) {
+      IntakeProperties properties,
+      RequestStatusService statuses) {
+    this.statuses = statuses;
     this.requests = requests;
     this.claims = claims;
     this.documents = documents;
@@ -66,6 +71,7 @@ public class RequestIntakeService {
 
     var request = requests.save(new ClaimRequest(
         newReferenceNo(), incoming.channel(), incoming.sender(), incoming.subject(), incoming.sourceMessageId()));
+    statuses.received(request, incoming.sender());
 
     for (IncomingDocument doc : incoming.documents()) {
       documents.save(new RequestDocument(request.getId(), doc.filename(), doc.contentType(), doc.content(), sha256(doc.content())));
@@ -102,7 +108,8 @@ public class RequestIntakeService {
         "requestId", request.getReferenceNo(),
         "triageSla", properties.triageSla(),
         "outcomeSla", properties.outcomeSla()));
-    request.startedTriage(key, needsReview);
+    request.processStarted(key, needsReview);
+    statuses.change(request, RequestStatus.TRIAGE, RequestStatusService.SYSTEM, null);
 
     log.info("Request {} via {}: {} claim(s), needsReview={}, process {}",
         request.getReferenceNo(), incoming.channel(), parsed.size(), needsReview, key);

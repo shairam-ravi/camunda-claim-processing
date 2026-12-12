@@ -11,8 +11,12 @@ import com.claimprocessing.claims.ClaimRequest;
 import com.claimprocessing.claims.ClaimRequestRepository;
 import com.claimprocessing.claims.ClaimStatus;
 import com.claimprocessing.claims.RequestStatus;
+import com.claimprocessing.claims.RequestStatusService;
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({TestcontainersConfiguration.class, DecisionService.class, ClaimEvents.class})
+@Import({TestcontainersConfiguration.class, DecisionService.class, ClaimEvents.class, RequestStatusService.class})
 class DecisionServiceTest {
 
   static final String REF = "REQ-20261212-TEST01";
@@ -50,10 +54,9 @@ class DecisionServiceTest {
   void seed() {
     jdbc = new JdbcTemplate(dataSource);
     jdbc.update("delete from claim_request");
-    var request = new ClaimRequest(REF, Channel.UPLOAD, "admin1", null, null);
-    request.startedTriage(1L, false);
-    request.setStatus(RequestStatus.IN_VERIFICATION);
-    long requestId = requests.save(request).getId();
+    long requestId = requests.save(new ClaimRequest(REF, Channel.UPLOAD, "admin1", null, null)).getId();
+    // Fixture state set directly, so request_event only holds what the code under test wrote.
+    jdbc.update("update claim_request set status = 'IN_VERIFICATION' where id = ?", requestId);
     claimId = claims.save(claim(requestId, "CN-1")).getId();
     otherClaimId = claims.save(claim(requestId, "CN-2")).getId();
   }
@@ -89,6 +92,34 @@ class DecisionServiceTest {
         .isEqualTo("handler1");
     assertThat(requests.findByReferenceNo(REF).orElseThrow().getStatus())
         .isEqualTo(RequestStatus.AWAITING_APPROVAL);
+  }
+
+  @Test
+  @DisplayName("O-1: the move to AWAITING_APPROVAL is audited once, by the first recorded decision")
+  void awaitingApprovalAuditedOnce() {
+    decisions.record(101L, REF, approved(claimId));
+    decisions.record(102L, REF, approved(otherClaimId));
+
+    assertThat(jdbc.queryForList(
+            "select from_status || '>' || to_status || ':' || actor || ':' || job_key from request_event",
+            String.class))
+        .containsExactly("IN_VERIFICATION>AWAITING_APPROVAL:system:101");
+  }
+
+  @Test
+  @DisplayName("O-1: parallel record-decision jobs (multi-instance) audit the status change exactly once")
+  void parallelRecordsAuditOnce() throws Exception {
+    var start = new CountDownLatch(1);
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var a = pool.submit(() -> { start.await(); decisions.record(101L, REF, approved(claimId)); return null; });
+      var b = pool.submit(() -> { start.await(); decisions.record(102L, REF, approved(otherClaimId)); return null; });
+      start.countDown();
+      a.get(30, TimeUnit.SECONDS);
+      b.get(30, TimeUnit.SECONDS);
+    }
+
+    assertThat(jdbc.queryForObject("select count(*) from request_event", Integer.class)).isEqualTo(1);
+    assertThat(events(claimId, "DECISION_RECORDED") + events(otherClaimId, "DECISION_RECORDED")).isEqualTo(2);
   }
 
   @Test

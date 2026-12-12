@@ -8,6 +8,7 @@ import com.claimprocessing.claims.ClaimRequest;
 import com.claimprocessing.claims.ClaimRequestRepository;
 import com.claimprocessing.claims.ClaimStatus;
 import com.claimprocessing.claims.RequestStatus;
+import com.claimprocessing.claims.RequestStatusService;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -28,11 +29,14 @@ public class RequestLifecycleService {
   private final ClaimRequestRepository requests;
   private final ClaimRepository claims;
   private final ClaimEvents events;
+  private final RequestStatusService statuses;
 
-  public RequestLifecycleService(ClaimRequestRepository requests, ClaimRepository claims, ClaimEvents events) {
+  public RequestLifecycleService(ClaimRequestRepository requests, ClaimRepository claims, ClaimEvents events,
+      RequestStatusService statuses) {
     this.requests = requests;
     this.claims = claims;
     this.events = events;
+    this.statuses = statuses;
   }
 
   @Transactional
@@ -52,7 +56,7 @@ public class RequestLifecycleService {
       }
     }
     request.setCounts(approved, rejected);
-    request.setStatus(RequestStatus.COMPLETED);
+    statuses.change(request, RequestStatus.COMPLETED, RequestStatusService.SYSTEM, jobKey);
     log.info("Request {} completed: {} approved, {} rejected", requestId, approved, rejected);
   }
 
@@ -60,7 +64,7 @@ public class RequestLifecycleService {
   public void markRejected(long jobKey, String requestId) {
     pending(requestId, RequestStatus.REJECTED, jobKey).ifPresent(request -> {
       cancelClaims(request, jobKey, "REQUEST_REJECTED");
-      request.setStatus(RequestStatus.REJECTED);
+      statuses.change(request, RequestStatus.REJECTED, RequestStatusService.SYSTEM, jobKey);
       log.info("Request {} rejected: no claims routed", requestId);
     });
   }
@@ -69,7 +73,7 @@ public class RequestLifecycleService {
   public void markCancelled(long jobKey, String requestId) {
     pending(requestId, RequestStatus.CANCELLED, jobKey).ifPresent(request -> {
       cancelClaims(request, jobKey, "REQUEST_CANCELLED");
-      request.setStatus(RequestStatus.CANCELLED);
+      statuses.change(request, RequestStatus.CANCELLED, RequestStatusService.SYSTEM, jobKey);
       log.info("Request {} cancelled", requestId);
     });
   }

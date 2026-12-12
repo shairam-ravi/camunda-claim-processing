@@ -115,7 +115,8 @@ The child **writes nothing to the database**. It only returns `decision`, `reaso
 | `request_document` | Original email or upload: `filename`, `content_type`, `size_bytes`, `sha256`, `content` (bytea in the MVP) (DEC-11) |
 | `claim` | Core generic fields; `attributes` JSONB (free-form in the MVP); `routing_mode`, `assignee`, `assigned_by`, `sla_breached`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `status`, `duplicate_of` (R-1.3, DEC-11) |
 | `claim_type_def` | `code`, `default_sla`, `dmn_decision_id` (INSURANCE, EXPENSE, GENERIC) |
-| `claim_event` | Audit log; unique `(claim_id, type, job_key)` for idempotency. It records DECISION_RECORDED and DECISION_REVERTED. |
+| `claim_event` | Audit log; unique `(claim_id, type, job_key)` for idempotency. It records DECISION_RECORDED, DECISION_REVERTED and CANCELLED. |
+| `request_event` | **Flyway V2.** Audit of every request status change (O-1): `from_status`, `to_status`, `actor`, `job_key`; unique `(request_id, to_status, job_key)`. Written only by `RequestStatusService` (DEC-14). |
 | `app_user` | `username`, `display_name`, `email`, `role` (ADMIN/HANDLER), `active` |
 | `notification` | `recipient`, `type`, `ref`, `task_key`, `message`, `created_at`, `read_at`; unique `(recipient, type, task_key)` |
 
@@ -174,6 +175,8 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 | D1 AM | **0.** Write `docs/PLAN.md`, `REQUIREMENTS.md`, `TESTING.md` and `DECISIONS.md`. **Stop for approval.** **1.** The skill and lint. **2.** CPT tests (red) → BPMN/DMN with placeholder DI (green) + `process-spec.md`. **→ Hand-off: you lay out the lanes in Desktop Modeler** while I continue. |
 | D1 PM | **3.** Compose, backend skeleton, Flyway. **4.** Intake. **5.** Workers, including revert-decision. |
 | D2 AM | **6.** Notifications and polling. **7.** Tasks facade and act-as. **8.** Frontend. **9.** Playwright smoke test, README demo script, `code-review`. |
+
+**Plan change (2026-12-12, approved by the user after step 5):** step 5 is extended with the `request_event` table (Flyway V2) and `RequestStatusService`, so that O-1 also covers request status changes. Rejected requests cancel their claims (R-3.2 clarification). No BPMN change. See DEC-13 and DEC-14.
 
 ### Cut line
 If we're behind schedule at the **end of D1**, drop scope in this order until we're back on track:
