@@ -1,0 +1,4 @@
+/backend/mvnw text eol=lf
+*.cmd text eol=crlf
+# Shell scripts run inside Linux containers (infra/postgres/init.sh): keep LF even on Windows checkouts.
+*.sh text eol=lf

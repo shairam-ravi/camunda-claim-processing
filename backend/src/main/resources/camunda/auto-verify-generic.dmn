@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- R-5.1 / DEC-4: GENERIC rules, also used for unknown claim types. Hit policy FIRST; last row is the catch-all. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+             id="Definitions_autoVerifyGeneric" name="Auto-verify: generic" namespace="http://example.com/claims"
+             modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <decision id="auto-verify-generic" name="Auto-verify generic claim">
+    <decisionTable id="Table_autoVerifyGeneric" hitPolicy="FIRST">
+      <input id="Input_amount" label="Amount">
+        <inputExpression id="InputExpr_amount" typeRef="number"><text>ruleInputs.amount</text></inputExpression>
+      </input>
+      <input id="Input_days" label="Days since incident">
+        <inputExpression id="InputExpr_days" typeRef="number"><text>ruleInputs.daysSinceIncident</text></inputExpression>
+      </input>
+      <output id="Output_decision" label="Decision" name="decision" typeRef="string" />
+      <output id="Output_reason" label="Reason" name="reason" typeRef="string" />
+      <rule id="Rule_genericSmall">
+        <inputEntry id="In_genericSmall_amount"><text>&lt;= 100</text></inputEntry>
+        <inputEntry id="In_genericSmall_days"><text>-</text></inputEntry>
+        <outputEntry id="Out_genericSmall_decision"><text>"APPROVED"</text></outputEntry>
+        <outputEntry id="Out_genericSmall_reason"><text>"Amount within generic auto-approval limit (100)"</text></outputEntry>
+      </rule>
+      <rule id="Rule_genericOld">
+        <inputEntry id="In_genericOld_amount"><text>-</text></inputEntry>
+        <inputEntry id="In_genericOld_days"><text>&gt; 365</text></inputEntry>
+        <outputEntry id="Out_genericOld_decision"><text>"REJECTED"</text></outputEntry>
+        <outputEntry id="Out_genericOld_reason"><text>"Incident is more than 365 days old"</text></outputEntry>
+      </rule>
+      <rule id="Rule_genericCatchAll">
+        <inputEntry id="In_genericCatchAll_amount"><text>-</text></inputEntry>
+        <inputEntry id="In_genericCatchAll_days"><text>-</text></inputEntry>
+        <outputEntry id="Out_genericCatchAll_decision"><text>"INCONCLUSIVE"</text></outputEntry>
+        <outputEntry id="Out_genericCatchAll_reason"><text>"No generic rule matched; manual review needed"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

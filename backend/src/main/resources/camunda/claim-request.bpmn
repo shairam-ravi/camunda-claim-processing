@@ -1,0 +1,417 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_claimRequest" targetNamespace="http://example.com/claims" exporter="Camunda Modeler" exporterVersion="5.54.0" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:collaboration id="Collaboration_claimRequest">
+    <bpmn:participant id="Participant_claimRequest" name="Claim request" processRef="claim-request" />
+  </bpmn:collaboration>
+  <bpmn:message id="Message_requestCancelled" name="RequestCancelled">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=requestId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:process id="claim-request" name="Claim request" isExecutable="true">
+    <bpmn:laneSet id="LaneSet_claimRequest">
+      <bpmn:lane id="Lane_intake" name="Intake system">
+        <bpmn:flowNodeRef>Event_requestReceived</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_admin" name="Claims admin">
+        <bpmn:flowNodeRef>Task_triageClaims</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_triageSlaBreached</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_notifyOverdueTriage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_overdueTriageNotified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_approveOutcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_outcomeSlaBreached</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_notifyOverdueOutcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_outcomeSlaNotified</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_coordinator" name="Request coordinator">
+        <bpmn:flowNodeRef>Gateway_anyClaimsToVerify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_markRequestRejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_requestRejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_verifyClaim</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_recordDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_recordDecisionCompensation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_revertDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_finalizeRequest</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_requestCompleted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SubProcess_requestCancelled</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_requestReceived" name="Request received">
+      <bpmn:outgoing>Flow_toTriage</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_toTriage" sourceRef="Event_requestReceived" targetRef="Task_triageClaims" />
+    <bpmn:userTask id="Task_triageClaims" name="Triage claims">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="claims-admins" />
+        <zeebe:taskListeners>
+          <zeebe:taskListener eventType="creating" retries="3" type="task-notify" />
+          <zeebe:taskListener eventType="assigning" retries="3" type="task-notify" />
+        </zeebe:taskListeners>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toTriage</bpmn:incoming>
+      <bpmn:outgoing>Flow_toGateway</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_toGateway" sourceRef="Task_triageClaims" targetRef="Gateway_anyClaimsToVerify" />
+    <bpmn:boundaryEvent id="Event_triageSlaBreached" name="Triage SLA breached" cancelActivity="false" attachedToRef="Task_triageClaims">
+      <bpmn:outgoing>Flow_triageSla</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_triageSla">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=triageSla</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_triageSla" sourceRef="Event_triageSlaBreached" targetRef="Task_notifyOverdueTriage" />
+    <bpmn:serviceTask id="Task_notifyOverdueTriage" name="Notify admins of overdue triage">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-overdue-triage" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_triageSla</bpmn:incoming>
+      <bpmn:outgoing>Flow_toTriageNotified</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toTriageNotified" sourceRef="Task_notifyOverdueTriage" targetRef="Event_overdueTriageNotified" />
+    <bpmn:endEvent id="Event_overdueTriageNotified" name="Overdue triage notified">
+      <bpmn:incoming>Flow_toTriageNotified</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_anyClaimsToVerify" name="Any claims to verify?" default="Flow_noClaims">
+      <bpmn:incoming>Flow_toGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_hasClaims</bpmn:outgoing>
+      <bpmn:outgoing>Flow_noClaims</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_hasClaims" name="Yes" sourceRef="Gateway_anyClaimsToVerify" targetRef="Task_verifyClaim">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=claimRoutes != null and count(claimRoutes) &gt; 0</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_noClaims" name="No" sourceRef="Gateway_anyClaimsToVerify" targetRef="Task_markRequestRejected" />
+    <bpmn:serviceTask id="Task_markRequestRejected" name="Mark request rejected">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="mark-request-rejected" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_noClaims</bpmn:incoming>
+      <bpmn:outgoing>Flow_toRejectedEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toRejectedEnd" sourceRef="Task_markRequestRejected" targetRef="Event_requestRejected" />
+    <bpmn:endEvent id="Event_requestRejected" name="Request rejected">
+      <bpmn:incoming>Flow_toRejectedEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:callActivity id="Task_verifyClaim" name="Verify claim">
+      <bpmn:extensionElements>
+        <zeebe:calledElement processId="claim-verification" propagateAllChildVariables="false" propagateAllParentVariables="false" />
+        <zeebe:ioMapping>
+          <zeebe:input source="=requestId" target="requestId" />
+          <zeebe:input source="=claimRoute.claimId" target="claimId" />
+          <zeebe:input source="=claimRoute.mode" target="mode" />
+          <zeebe:input source="=claimRoute.assignee" target="assignee" />
+          <zeebe:input source="=triagedBy" target="assignedBy" />
+          <zeebe:input source="=claimRoute.slaDuration" target="slaDuration" />
+          <zeebe:input source="=claimRoute.dmnDecisionId" target="dmnDecisionId" />
+          <zeebe:input source="=claimRoute.ruleInputs" target="ruleInputs" />
+          <zeebe:input source="=null" target="decision" />
+          <zeebe:input source="=null" target="reason" />
+          <zeebe:input source="=null" target="decidedBy" />
+          <zeebe:output source="=decision" target="decision" />
+          <zeebe:output source="=reason" target="reason" />
+          <zeebe:output source="=decidedBy" target="decidedBy" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_hasClaims</bpmn:incoming>
+      <bpmn:outgoing>Flow_toRecord</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics>
+        <bpmn:extensionElements>
+          <zeebe:loopCharacteristics inputCollection="=claimRoutes" inputElement="claimRoute" outputCollection="verificationResults" outputElement="={claimId: claimRoute.claimId, decision: decision, reason: reason, decidedBy: decidedBy}" />
+        </bpmn:extensionElements>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:callActivity>
+    <bpmn:sequenceFlow id="Flow_toRecord" sourceRef="Task_verifyClaim" targetRef="Task_recordDecision" />
+    <bpmn:serviceTask id="Task_recordDecision" name="Record decision">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="record-decision" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toRecord</bpmn:incoming>
+      <bpmn:outgoing>Flow_toApprove</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics>
+        <bpmn:extensionElements>
+          <zeebe:loopCharacteristics inputCollection="=verificationResults" inputElement="result" />
+        </bpmn:extensionElements>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Event_recordDecisionCompensation" name="Decision recorded" attachedToRef="Task_recordDecision">
+      <bpmn:compensateEventDefinition id="CompensateDef_recordDecision" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_revertDecision" name="Revert decision" isForCompensation="true">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="revert-decision" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics>
+        <bpmn:extensionElements>
+          <zeebe:loopCharacteristics inputCollection="=verificationResults" inputElement="result" />
+        </bpmn:extensionElements>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toApprove" sourceRef="Task_recordDecision" targetRef="Task_approveOutcome" />
+    <bpmn:userTask id="Task_approveOutcome" name="Approve request outcome">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=triagedBy" />
+        <zeebe:taskListeners>
+          <zeebe:taskListener eventType="creating" retries="3" type="task-notify" />
+          <zeebe:taskListener eventType="assigning" retries="3" type="task-notify" />
+        </zeebe:taskListeners>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toApprove</bpmn:incoming>
+      <bpmn:outgoing>Flow_toFinalize</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_toFinalize" sourceRef="Task_approveOutcome" targetRef="Task_finalizeRequest" />
+    <bpmn:boundaryEvent id="Event_outcomeSlaBreached" name="Outcome approval SLA breached" cancelActivity="false" attachedToRef="Task_approveOutcome">
+      <bpmn:outgoing>Flow_outcomeSla</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_outcomeSla">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=outcomeSla</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_outcomeSla" sourceRef="Event_outcomeSlaBreached" targetRef="Task_notifyOverdueOutcome" />
+    <bpmn:serviceTask id="Task_notifyOverdueOutcome" name="Notify SLA breach">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-sla-breach" retries="3" />
+        <zeebe:ioMapping>
+          <zeebe:input source="=triagedBy" target="assignee" />
+          <zeebe:input source="=triagedBy" target="assignedBy" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_outcomeSla</bpmn:incoming>
+      <bpmn:outgoing>Flow_toOutcomeNotified</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toOutcomeNotified" sourceRef="Task_notifyOverdueOutcome" targetRef="Event_outcomeSlaNotified" />
+    <bpmn:endEvent id="Event_outcomeSlaNotified" name="Outcome SLA breach notified">
+      <bpmn:incoming>Flow_toOutcomeNotified</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_finalizeRequest" name="Finalize request">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="finalize-request" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toFinalize</bpmn:incoming>
+      <bpmn:outgoing>Flow_toCompleted</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toCompleted" sourceRef="Task_finalizeRequest" targetRef="Event_requestCompleted" />
+    <bpmn:endEvent id="Event_requestCompleted" name="Request completed">
+      <bpmn:incoming>Flow_toCompleted</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:subProcess id="SubProcess_requestCancelled" name="Request cancelled" triggeredByEvent="true">
+      <bpmn:startEvent id="Event_cancelRequested" name="Cancellation requested">
+        <bpmn:outgoing>Flow_toRevert</bpmn:outgoing>
+        <bpmn:messageEventDefinition id="MessageDef_cancelRequested" messageRef="Message_requestCancelled" />
+      </bpmn:startEvent>
+      <bpmn:sequenceFlow id="Flow_toRevert" sourceRef="Event_cancelRequested" targetRef="Event_revertRecordedDecisions" />
+      <bpmn:intermediateThrowEvent id="Event_revertRecordedDecisions" name="Recorded decisions reverted">
+        <bpmn:incoming>Flow_toRevert</bpmn:incoming>
+        <bpmn:outgoing>Flow_toMarkCancelled</bpmn:outgoing>
+        <bpmn:compensateEventDefinition id="CompensateDef_revertAll" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:sequenceFlow id="Flow_toMarkCancelled" sourceRef="Event_revertRecordedDecisions" targetRef="Task_markRequestCancelled" />
+      <bpmn:serviceTask id="Task_markRequestCancelled" name="Mark request cancelled">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="mark-request-cancelled" retries="3" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_toMarkCancelled</bpmn:incoming>
+        <bpmn:outgoing>Flow_toCancelledEnd</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Flow_toCancelledEnd" sourceRef="Task_markRequestCancelled" targetRef="Event_requestCancelled" />
+      <bpmn:endEvent id="Event_requestCancelled" name="Request cancelled">
+        <bpmn:incoming>Flow_toCancelledEnd</bpmn:incoming>
+      </bpmn:endEvent>
+    </bpmn:subProcess>
+    <bpmn:association id="Association_revertDecision" associationDirection="One" sourceRef="Event_recordDecisionCompensation" targetRef="Task_revertDecision" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_claimRequest">
+    <bpmndi:BPMNPlane id="Plane_claimRequest" bpmnElement="Collaboration_claimRequest">
+      <bpmndi:BPMNShape id="Participant_claimRequest_di" bpmnElement="Participant_claimRequest" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1300" height="950" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_coordinator_di" bpmnElement="Lane_coordinator" isHorizontal="true">
+        <dc:Bounds x="190" y="580" width="1270" height="450" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_admin_di" bpmnElement="Lane_admin" isHorizontal="true">
+        <dc:Bounds x="190" y="330" width="1270" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_intake_di" bpmnElement="Lane_intake" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1270" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_requestReceived_di" bpmnElement="Event_requestReceived">
+        <dc:Bounds x="282" y="142" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="257" y="183" width="86" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_triageClaims_di" bpmnElement="Task_triageClaims">
+        <dc:Bounds x="400" y="370" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_notifyOverdueTriage_di" bpmnElement="Task_notifyOverdueTriage">
+        <dc:Bounds x="550" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_overdueTriageNotified_di" bpmnElement="Event_overdueTriageNotified">
+        <dc:Bounds x="732" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="713" y="546" width="73" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_anyClaimsToVerify_di" bpmnElement="Gateway_anyClaimsToVerify" isMarkerVisible="true">
+        <dc:Bounds x="575" y="635" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="567" y="606" width="66" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_markRequestRejected_di" bpmnElement="Task_markRequestRejected">
+        <dc:Bounds x="700" y="730" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_requestRejected_di" bpmnElement="Event_requestRejected">
+        <dc:Bounds x="882" y="752" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="858" y="803" width="84" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_verifyClaim_di" bpmnElement="Task_verifyClaim">
+        <dc:Bounds x="700" y="620" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_recordDecision_di" bpmnElement="Task_recordDecision">
+        <dc:Bounds x="850" y="620" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_revertDecision_di" bpmnElement="Task_revertDecision">
+        <dc:Bounds x="1000" y="730" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_approveOutcome_di" bpmnElement="Task_approveOutcome">
+        <dc:Bounds x="1000" y="370" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_notifyOverdueOutcome_di" bpmnElement="Task_notifyOverdueOutcome">
+        <dc:Bounds x="1150" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_outcomeSlaNotified_di" bpmnElement="Event_outcomeSlaNotified">
+        <dc:Bounds x="1332" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1313" y="546" width="73" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_finalizeRequest_di" bpmnElement="Task_finalizeRequest">
+        <dc:Bounds x="1150" y="620" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_requestCompleted_di" bpmnElement="Event_requestCompleted">
+        <dc:Bounds x="1332" y="642" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1324" y="686" width="51" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SubProcess_requestCancelled_di" bpmnElement="SubProcess_requestCancelled" isExpanded="true">
+        <dc:Bounds x="400" y="860" width="520" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_cancelRequested_di" bpmnElement="Event_cancelRequested">
+        <dc:Bounds x="432" y="917" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="419" y="966" width="71" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_revertRecordedDecisions_di" bpmnElement="Event_revertRecordedDecisions">
+        <dc:Bounds x="542" y="917" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="515" y="966" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_markRequestCancelled_di" bpmnElement="Task_markRequestCancelled">
+        <dc:Bounds x="640" y="895" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_requestCancelled_di" bpmnElement="Event_requestCancelled">
+        <dc:Bounds x="812" y="917" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="806" y="966" width="47" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toRevert_di" bpmnElement="Flow_toRevert">
+        <di:waypoint x="468" y="935" />
+        <di:waypoint x="542" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toMarkCancelled_di" bpmnElement="Flow_toMarkCancelled">
+        <di:waypoint x="578" y="935" />
+        <di:waypoint x="640" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toCancelledEnd_di" bpmnElement="Flow_toCancelledEnd">
+        <di:waypoint x="740" y="935" />
+        <di:waypoint x="812" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Event_outcomeSlaBreached_di" bpmnElement="Event_outcomeSlaBreached">
+        <dc:Bounds x="1064" y="432" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1105" y="436" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_recordDecisionCompensation_di" bpmnElement="Event_recordDecisionCompensation">
+        <dc:Bounds x="914" y="682" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_triageSlaBreached_di" bpmnElement="Event_triageSlaBreached">
+        <dc:Bounds x="464" y="432" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="502" y="446" width="55" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toTriage_di" bpmnElement="Flow_toTriage">
+        <di:waypoint x="318" y="160" />
+        <di:waypoint x="359" y="160" />
+        <di:waypoint x="359" y="410" />
+        <di:waypoint x="400" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toGateway_di" bpmnElement="Flow_toGateway">
+        <di:waypoint x="440" y="450" />
+        <di:waypoint x="440" y="660" />
+        <di:waypoint x="575" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_triageSla_di" bpmnElement="Flow_triageSla">
+        <di:waypoint x="482" y="468" />
+        <di:waypoint x="482" y="520" />
+        <di:waypoint x="550" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toTriageNotified_di" bpmnElement="Flow_toTriageNotified">
+        <di:waypoint x="650" y="520" />
+        <di:waypoint x="732" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_hasClaims_di" bpmnElement="Flow_hasClaims">
+        <di:waypoint x="625" y="660" />
+        <di:waypoint x="700" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_noClaims_di" bpmnElement="Flow_noClaims">
+        <di:waypoint x="600" y="685" />
+        <di:waypoint x="600" y="770" />
+        <di:waypoint x="700" y="770" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toRejectedEnd_di" bpmnElement="Flow_toRejectedEnd">
+        <di:waypoint x="800" y="770" />
+        <di:waypoint x="882" y="770" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toRecord_di" bpmnElement="Flow_toRecord">
+        <di:waypoint x="800" y="660" />
+        <di:waypoint x="850" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toApprove_di" bpmnElement="Flow_toApprove">
+        <di:waypoint x="950" y="660" />
+        <di:waypoint x="975" y="660" />
+        <di:waypoint x="975" y="410" />
+        <di:waypoint x="1000" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toFinalize_di" bpmnElement="Flow_toFinalize">
+        <di:waypoint x="1050" y="450" />
+        <di:waypoint x="1050" y="660" />
+        <di:waypoint x="1150" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_outcomeSla_di" bpmnElement="Flow_outcomeSla">
+        <di:waypoint x="1082" y="468" />
+        <di:waypoint x="1082" y="520" />
+        <di:waypoint x="1150" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toOutcomeNotified_di" bpmnElement="Flow_toOutcomeNotified">
+        <di:waypoint x="1250" y="520" />
+        <di:waypoint x="1332" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toCompleted_di" bpmnElement="Flow_toCompleted">
+        <di:waypoint x="1250" y="660" />
+        <di:waypoint x="1332" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_revertDecision_di" bpmnElement="Association_revertDecision">
+        <di:waypoint x="932" y="718" />
+        <di:waypoint x="932" y="770" />
+        <di:waypoint x="1000" y="770" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

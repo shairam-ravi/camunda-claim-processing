@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_claimVerification" targetNamespace="http://example.com/claims" exporter="Camunda Modeler" exporterVersion="5.54.0" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:collaboration id="Collaboration_claimVerification">
+    <bpmn:participant id="Participant_claimVerification" name="Claim verification" processRef="claim-verification" />
+  </bpmn:collaboration>
+  <bpmn:process id="claim-verification" name="Claim verification" isExecutable="true">
+    <bpmn:laneSet id="LaneSet_claimVerification">
+      <bpmn:lane id="Lane_engine" name="Verification engine">
+        <bpmn:flowNodeRef>Event_claimRouted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_verificationMode</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_verified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_claimVerified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_autoResult</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_evaluateClaimRules</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_handler" name="Claims handler">
+        <bpmn:flowNodeRef>Task_verifyClaim</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_verificationSlaBreached</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_notifyVerificationSla</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_verificationSlaNotified</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_admin" name="Claims admin">
+        <bpmn:flowNodeRef>Gateway_toReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_reviewClaim</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_reviewSlaBreached</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_notifyReviewSla</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_reviewSlaNotified</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:sequenceFlow id="Flow_toMode" sourceRef="Event_claimRouted" targetRef="Gateway_verificationMode" />
+    <bpmn:sequenceFlow id="Flow_modeAuto" name="Automatic" sourceRef="Gateway_verificationMode" targetRef="Task_evaluateClaimRules">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=mode = "AUTO"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_modeManual" name="Manual" sourceRef="Gateway_verificationMode" targetRef="Task_verifyClaim">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=mode = "MANUAL"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_modeOther" name="Unknown mode" sourceRef="Gateway_verificationMode" targetRef="Gateway_toReview" />
+    <bpmn:sequenceFlow id="Flow_toAutoResult" sourceRef="Task_evaluateClaimRules" targetRef="Gateway_autoResult" />
+    <bpmn:sequenceFlow id="Flow_autoDecided" name="Approved or rejected" sourceRef="Gateway_autoResult" targetRef="Gateway_verified">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=decision = "APPROVED" or decision = "REJECTED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_autoInconclusive" name="Inconclusive" sourceRef="Gateway_autoResult" targetRef="Gateway_toReview" />
+    <bpmn:userTask id="Task_verifyClaim" name="Verify claim">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=assignee" />
+        <zeebe:taskListeners>
+          <zeebe:taskListener eventType="creating" retries="3" type="task-notify" />
+          <zeebe:taskListener eventType="assigning" retries="3" type="task-notify" />
+        </zeebe:taskListeners>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_modeManual</bpmn:incoming>
+      <bpmn:outgoing>Flow_verifyDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_verifyDone" sourceRef="Task_verifyClaim" targetRef="Gateway_verified" />
+    <bpmn:boundaryEvent id="Event_verificationSlaBreached" name="Verification SLA breached" cancelActivity="false" attachedToRef="Task_verifyClaim">
+      <bpmn:outgoing>Flow_verificationSla</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_verificationSla">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=slaDuration</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_verificationSla" sourceRef="Event_verificationSlaBreached" targetRef="Task_notifyVerificationSla" />
+    <bpmn:serviceTask id="Task_notifyVerificationSla" name="Notify SLA breach">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-sla-breach" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_verificationSla</bpmn:incoming>
+      <bpmn:outgoing>Flow_toVerificationNotified</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toVerificationNotified" sourceRef="Task_notifyVerificationSla" targetRef="Event_verificationSlaNotified" />
+    <bpmn:endEvent id="Event_verificationSlaNotified" name="Verification SLA breach notified">
+      <bpmn:incoming>Flow_toVerificationNotified</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_toReview" name="Merge">
+      <bpmn:incoming>Flow_modeOther</bpmn:incoming>
+      <bpmn:incoming>Flow_autoInconclusive</bpmn:incoming>
+      <bpmn:outgoing>Flow_toReview</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_toReview" sourceRef="Gateway_toReview" targetRef="Task_reviewClaim" />
+    <bpmn:userTask id="Task_reviewClaim" name="Review claim manually">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=assignedBy" />
+        <zeebe:taskListeners>
+          <zeebe:taskListener eventType="creating" retries="3" type="task-notify" />
+          <zeebe:taskListener eventType="assigning" retries="3" type="task-notify" />
+        </zeebe:taskListeners>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toReview</bpmn:incoming>
+      <bpmn:outgoing>Flow_reviewDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_reviewDone" sourceRef="Task_reviewClaim" targetRef="Gateway_verified" />
+    <bpmn:boundaryEvent id="Event_reviewSlaBreached" name="Review SLA breached" cancelActivity="false" attachedToRef="Task_reviewClaim">
+      <bpmn:outgoing>Flow_reviewSla</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_reviewSla">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=slaDuration</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_reviewSla" sourceRef="Event_reviewSlaBreached" targetRef="Task_notifyReviewSla" />
+    <bpmn:serviceTask id="Task_notifyReviewSla" name="Notify SLA breach">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-sla-breach" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_reviewSla</bpmn:incoming>
+      <bpmn:outgoing>Flow_toReviewNotified</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_toReviewNotified" sourceRef="Task_notifyReviewSla" targetRef="Event_reviewSlaNotified" />
+    <bpmn:endEvent id="Event_reviewSlaNotified" name="Review SLA breach notified">
+      <bpmn:incoming>Flow_toReviewNotified</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_toVerified" sourceRef="Gateway_verified" targetRef="Event_claimVerified" />
+    <bpmn:startEvent id="Event_claimRouted" name="Claim routed">
+      <bpmn:outgoing>Flow_toMode</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_verificationMode" name="Verification mode?" default="Flow_modeOther">
+      <bpmn:incoming>Flow_toMode</bpmn:incoming>
+      <bpmn:outgoing>Flow_modeAuto</bpmn:outgoing>
+      <bpmn:outgoing>Flow_modeManual</bpmn:outgoing>
+      <bpmn:outgoing>Flow_modeOther</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_verified" name="Merge">
+      <bpmn:incoming>Flow_autoDecided</bpmn:incoming>
+      <bpmn:incoming>Flow_verifyDone</bpmn:incoming>
+      <bpmn:incoming>Flow_reviewDone</bpmn:incoming>
+      <bpmn:outgoing>Flow_toVerified</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_claimVerified" name="Claim verified">
+      <bpmn:incoming>Flow_toVerified</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_autoResult" name="Auto result?" default="Flow_autoInconclusive">
+      <bpmn:incoming>Flow_toAutoResult</bpmn:incoming>
+      <bpmn:outgoing>Flow_autoDecided</bpmn:outgoing>
+      <bpmn:outgoing>Flow_autoInconclusive</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:businessRuleTask id="Task_evaluateClaimRules" name="Evaluate claim rules">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="=dmnDecisionId" resultVariable="autoResult" />
+        <zeebe:ioMapping>
+          <zeebe:output source="=autoResult.decision" target="decision" />
+          <zeebe:output source="=autoResult.reason" target="reason" />
+          <zeebe:output source="=&#34;system&#34;" target="decidedBy" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_modeAuto</bpmn:incoming>
+      <bpmn:outgoing>Flow_toAutoResult</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_claimVerification">
+    <bpmndi:BPMNPlane id="Plane_claimVerification" bpmnElement="Collaboration_claimVerification">
+      <bpmndi:BPMNShape id="Participant_claimVerification_di" bpmnElement="Participant_claimVerification" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1300" height="750" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_admin_di" bpmnElement="Lane_admin" isHorizontal="true">
+        <dc:Bounds x="190" y="580" width="1270" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_handler_di" bpmnElement="Lane_handler" isHorizontal="true">
+        <dc:Bounds x="190" y="330" width="1270" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_engine_di" bpmnElement="Lane_engine" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1270" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_verifyClaim_di" bpmnElement="Task_verifyClaim">
+        <dc:Bounds x="550" y="370" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_notifyVerificationSla_di" bpmnElement="Task_notifyVerificationSla">
+        <dc:Bounds x="700" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_verificationSlaNotified_di" bpmnElement="Event_verificationSlaNotified">
+        <dc:Bounds x="882" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="861" y="546" width="78" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_toReview_di" bpmnElement="Gateway_toReview" isMarkerVisible="true">
+        <dc:Bounds x="875" y="635" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_reviewClaim_di" bpmnElement="Task_reviewClaim">
+        <dc:Bounds x="1000" y="620" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_notifyReviewSla_di" bpmnElement="Task_notifyReviewSla">
+        <dc:Bounds x="1150" y="730" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_reviewSlaNotified_di" bpmnElement="Event_reviewSlaNotified">
+        <dc:Bounds x="1332" y="752" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1313" y="795" width="73" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_claimRouted_di" bpmnElement="Event_claimRouted">
+        <dc:Bounds x="282" y="202" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="269" y="238" width="63" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_verificationMode_di" bpmnElement="Gateway_verificationMode" isMarkerVisible="true">
+        <dc:Bounds x="425" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="360" y="231" width="67" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_verified_di" bpmnElement="Gateway_verified" isMarkerVisible="true">
+        <dc:Bounds x="1175" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1224" y="193" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_claimVerified_di" bpmnElement="Event_claimVerified">
+        <dc:Bounds x="1332" y="202" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1317" y="244" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_autoResult_di" bpmnElement="Gateway_autoResult" isMarkerVisible="true">
+        <dc:Bounds x="955" y="135" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="111" width="59" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_evaluateClaimRules_di" bpmnElement="Task_evaluateClaimRules">
+        <dc:Bounds x="690" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_reviewSlaBreached_di" bpmnElement="Event_reviewSlaBreached">
+        <dc:Bounds x="1064" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1110" y="696" width="60" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_verificationSlaBreached_di" bpmnElement="Event_verificationSlaBreached">
+        <dc:Bounds x="614" y="432" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="551" y="468" width="78" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toMode_di" bpmnElement="Flow_toMode">
+        <di:waypoint x="318" y="220" />
+        <di:waypoint x="425" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_modeAuto_di" bpmnElement="Flow_modeAuto">
+        <di:waypoint x="450" y="195" />
+        <di:waypoint x="450" y="160" />
+        <di:waypoint x="690" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="521" y="133" width="49" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_modeManual_di" bpmnElement="Flow_modeManual">
+        <di:waypoint x="475" y="220" />
+        <di:waypoint x="500" y="220" />
+        <di:waypoint x="500" y="410" />
+        <di:waypoint x="550" y="410" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="511" y="293" width="37" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_modeOther_di" bpmnElement="Flow_modeOther">
+        <di:waypoint x="450" y="245" />
+        <di:waypoint x="450" y="660" />
+        <di:waypoint x="875" y="660" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="361" y="433" width="77" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toAutoResult_di" bpmnElement="Flow_toAutoResult">
+        <di:waypoint x="790" y="160" />
+        <di:waypoint x="955" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_autoDecided_di" bpmnElement="Flow_autoDecided">
+        <di:waypoint x="1005" y="160" />
+        <di:waypoint x="1200" y="160" />
+        <di:waypoint x="1200" y="195" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1052" y="126" width="60" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_autoInconclusive_di" bpmnElement="Flow_autoInconclusive">
+        <di:waypoint x="980" y="185" />
+        <di:waypoint x="980" y="600" />
+        <di:waypoint x="900" y="600" />
+        <di:waypoint x="900" y="635" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="909" y="238" width="61" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_verifyDone_di" bpmnElement="Flow_verifyDone">
+        <di:waypoint x="650" y="410" />
+        <di:waypoint x="1060" y="410" />
+        <di:waypoint x="1060" y="220" />
+        <di:waypoint x="1175" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_verificationSla_di" bpmnElement="Flow_verificationSla">
+        <di:waypoint x="632" y="468" />
+        <di:waypoint x="632" y="520" />
+        <di:waypoint x="700" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toVerificationNotified_di" bpmnElement="Flow_toVerificationNotified">
+        <di:waypoint x="800" y="520" />
+        <di:waypoint x="882" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toReview_di" bpmnElement="Flow_toReview">
+        <di:waypoint x="925" y="660" />
+        <di:waypoint x="1000" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_reviewDone_di" bpmnElement="Flow_reviewDone">
+        <di:waypoint x="1100" y="660" />
+        <di:waypoint x="1200" y="660" />
+        <di:waypoint x="1200" y="245" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_reviewSla_di" bpmnElement="Flow_reviewSla">
+        <di:waypoint x="1082" y="718" />
+        <di:waypoint x="1082" y="770" />
+        <di:waypoint x="1150" y="770" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toReviewNotified_di" bpmnElement="Flow_toReviewNotified">
+        <di:waypoint x="1250" y="770" />
+        <di:waypoint x="1332" y="770" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toVerified_di" bpmnElement="Flow_toVerified">
+        <di:waypoint x="1225" y="220" />
+        <di:waypoint x="1332" y="220" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

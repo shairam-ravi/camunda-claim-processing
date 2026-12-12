@@ -1,0 +1,46 @@
+# Local demo against infra/docker-compose.yml. No credentials in this file: the database password
+# comes from infra/.env (copy infra/.env.example; never commit .env) or the environment.
+spring:
+  application:
+    name: claims
+  config:
+    # Run from backend/ (mvnw, Playwright). Optional: tests use Testcontainers and need no .env.
+    import: optional:file:../infra/.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5432/claims
+    username: claims
+    password: ${CLAIMS_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Above IntakeController.MAX_UPLOAD_BYTES (5 MB) so the controller answers with a clear 400.
+      max-file-size: 10MB
+      max-request-size: 25MB
+
+server:
+  port: 8081   # Camunda uses 8080
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: http://localhost:26500
+    rest-address: http://localhost:8080
+    # DEC-18: job polls are held 10 s by the gateway, which sometimes answers more than the default
+    # 1 s offset late. The client had then already given up, and any jobs in that answer stayed
+    # locked to nobody until the job timeout. Wait up to 10 s longer for the answer.
+    request-timeout-offset: PT10S
+    worker:
+      defaults:
+        # Backstop for a job still lost that way: redelivered after 30 s instead of the default
+        # 5 minutes. Workers are idempotent and take milliseconds.
+        timeout: PT30S
+
+claims:
+  # Process start variables (R-7, R-7.1). Short values make SLA breaches visible in a live demo.
+  triage-sla: PT4H
+  outcome-sla: PT4H

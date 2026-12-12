@@ -1,0 +1,62 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The one end-to-end smoke test (TESTING.md): upload -> triage -> verify -> approve outcome ->
+// completed, through the real UI, backend, Camunda and workers.
+
+async function actAs(page: Page, username: string) {
+  await page.getByLabel('Acting as').selectOption(username);
+}
+
+/** Opens the task named {@code taskName} for request {@code ref} from My tasks. */
+async function openMyTask(page: Page, ref: string, taskName: string) {
+  await page.getByRole('link', { name: 'My tasks' }).click();
+  const link = page.getByRole('row').filter({ hasText: ref }).getByRole('link', { name: taskName });
+  await expect(link).toBeVisible(); // created asynchronously; the list polls every 5 s
+  await link.click();
+  await expect(page.getByRole('heading', { name: taskName })).toBeVisible();
+}
+
+test('R-1, R-3, R-5.2, R-5.3: upload -> triage -> verify -> approve outcome -> completed', async ({ page }) => {
+  const claimNumber = `E2E-${Date.now()}`;
+  const csv = [
+    'claim_number,claim_type,claimant_name,claimant_ref,amount,currency,incident_date,description,policy_no',
+    `${claimNumber},GENERIC,Smoke Test,CUST-E2E,120.00,EUR,2026-12-01,Smoke test claim,`,
+  ].join('\n');
+
+  // Upload as an admin (R-1).
+  await page.goto('/#/requests');
+  await actAs(page, 'admin1');
+  await page.getByLabel('CSV file').setInputFiles({ name: 'smoke.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.getByRole('button', { name: 'Upload' }).click();
+  const uploaded = page.getByText(/^Uploaded: REQ-\S+ with 1 claim\(s\)\.$/);
+  await expect(uploaded).toBeVisible();
+  const ref = /REQ-\S+/.exec((await uploaded.textContent())!)![0];
+
+  // Triage (R-3): claim the group task, route the claim MANUAL to handler1.
+  await openMyTask(page, ref, 'Triage claims');
+  await page.getByRole('button', { name: 'Claim task' }).click();
+  await page.getByLabel(`Route for ${claimNumber}`).selectOption('MANUAL');
+  await page.getByLabel(`Assignee for ${claimNumber}`).selectOption('handler1');
+  await page.getByRole('button', { name: 'Complete triage' }).click();
+  await expect(page.getByText('Triage complete: 1 claim(s) routed.')).toBeVisible();
+
+  // Verify as the handler (R-5.2).
+  await actAs(page, 'handler1');
+  await openMyTask(page, ref, 'Verify claim');
+  await page.getByLabel('Reason').fill('Receipt checked, amount matches.');
+  await page.getByRole('button', { name: 'Approve claim' }).click();
+  await expect(page.getByText(`Claim ${claimNumber} approved.`)).toBeVisible();
+
+  // The admin who triaged approves the outcome (R-5.3).
+  await actAs(page, 'admin1');
+  await openMyTask(page, ref, 'Approve request outcome');
+  await expect(page.getByRole('row').filter({ hasText: claimNumber })).toContainText('APPROVED');
+  await page.getByRole('button', { name: 'Approve outcome' }).click();
+  await expect(page.getByText(`Outcome approved for ${ref}.`)).toBeVisible();
+
+  // The request is completed, with the outcome counted.
+  await page.getByRole('link', { name: 'Requests' }).click();
+  const row = page.getByRole('row').filter({ hasText: ref });
+  await expect(row).toContainText('COMPLETED');
+  await expect(row).toContainText('1 approved, 0 rejected');
+});
