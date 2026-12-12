@@ -224,7 +224,7 @@ Each item dropped gets a one-line note under "Deferred (production)".
 - **Known limits from the code review (DEC-19):** task lists read at most 200 open tasks; two copies of one email at the same moment can give the second a 500; a lost Camunda answer when completing triage rolls back the saved routes while the process continues. Each has its production fix in DEC-19.
 
 ## Rollback (MVP)
-- **Code:** one commit per slice on `feat/claim-processing`; undo with `git revert`.
+- **Code:** one commit per slice on a branch from `master`, merged by pull request; undo a slice with `git revert`, or a whole merged pull request with `git revert -m 1 <merge commit>`.
 - **Database schema:** Flyway is forward-only; in the demo, `docker compose down -v` resets everything.
 - **BPMN:** redeploying the previous version from git creates a new version. Running instances stay on their own version. Use Operate to cancel instances or resolve incidents.
 - **Business data:** compensation (`revert-decision`) when a request is cancelled after its decisions are recorded.
