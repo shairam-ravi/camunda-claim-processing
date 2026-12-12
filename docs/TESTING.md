@@ -25,8 +25,8 @@ Every test names the requirement ID it proves (from `docs/REQUIREMENTS.md`), for
 | Persistence | `@DataJpaTest` + Testcontainers Postgres | `./mvnw test` (Docker) | Unique constraints that make workers idempotent; roll-up queries |
 | Intake | `RequestIntakeService` tests + MockMvc | `./mvnw test` | N claims created; duplicate Message-ID ignored; unparseable file still goes to triage; rollback when the process start fails; simulated-email endpoint exists only in the `demo` profile |
 | REST | `@WebMvcTest` + MockMvc (`TaskControllerTest`, `NotificationControllerTest`, `IntakeControllerTest`, `ReadEndpointsTest`); service rules in `TaskServiceTest` and `TriageServiceTest`, read queries in `RequestQueriesTest`, all against Postgres | `./mvnw test` | `X-User` missing or unknown (401, upload included), role checks (403), triage validation (400), claim conflict (409), unknown task (404), engine down (503), notification polling with `afterId`, request list newest first, user list open without `X-User` |
-| Frontend components | Vitest + React Testing Library (`triage.test.ts`, `TriageForm.test.tsx`) | `npm test` | Triage form rules: MANUAL needs an assignee and AUTO hides it; SLA must be a positive ISO-8601 duration; routing nothing rejects the request; duplicate flag and type default SLA shown |
-| E2E | **One** Playwright smoke test, written at the end | `npx playwright test` against the compose stack and apps | Upload → triage → verify → approve outcome → completed |
+| Frontend components | Vitest + React Testing Library (`triage.test.ts`, `TriageForm.test.tsx`, `TaskPage.test.tsx`) | `npm test` | Triage form rules: MANUAL needs an assignee and AUTO hides it; SLA must be a positive ISO-8601 duration; routing nothing rejects the request; duplicate flag and type default SLA shown. Task page waits for Camunda's read side after claim and reassign (DEC-18) |
+| E2E | **One** Playwright smoke test (`frontend/e2e/smoke.spec.ts`), written at the end | `npx playwright test` with the Compose stack up; it starts the backend (`demo` profile) and the dev server, or reuses running ones | Upload → triage (claim, MANUAL to handler1) → verify as handler1 → approve outcome → request COMPLETED, 1 approved |
 
 ## Process test catalogue (written before the BPMN)
 
@@ -104,4 +104,5 @@ CPT runs log this line at ERROR from the Camunda container (logger `tc.camunda`)
 ## Commands
 - `./mvnw test` in `backend/`. Needs Docker for CPT and Postgres.
 - `node .claude/skills/bpmn-modeler/scripts/lint.mjs`
-- `npm test` and `npx playwright test` in `frontend/`
+- `npm test` and `npx playwright test` in `frontend/`. Playwright needs `docker compose -f infra/docker-compose.yml up -d` first, and `npx playwright install chromium` once.
+- **Smoke test stability:** run it repeatedly with `npx playwright test --repeat-each=5`. A failure that waits on a task or a decision usually means a lost job; look for `Failed to activate jobs` in the backend output (DEC-18).

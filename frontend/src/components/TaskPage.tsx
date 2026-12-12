@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, TASK, type ClaimView, type RouteInput, type TaskDetail, type User } from '../api';
+import { api, ApiError, TASK, type ClaimView, type RouteInput, type TaskDetail, type User } from '../api';
 import { messageOf } from '../usePolling';
 import { DecisionForm } from './DecisionForm';
 import { TriageForm } from './TriageForm';
@@ -8,7 +8,13 @@ import { TriageForm } from './TriageForm';
  * One task: claim it (admins, triage), reassign it (admins), and complete it with the form its
  * kind needs (R-3 triage, R-5.2 verify/review, R-3.2 approve outcome).
  */
-export function TaskPage({ taskKey, me, users }: { taskKey: number; me: User; users: User[] }) {
+export function TaskPage({ taskKey, me, users, settleDelayMs = 500 }: {
+  taskKey: number;
+  me: User;
+  users: User[];
+  /** Pause between reads while waiting for Camunda's search side to catch up (DEC-18). */
+  settleDelayMs?: number;
+}) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -21,13 +27,36 @@ export function TaskPage({ taskKey, me, users }: { taskKey: number; me: User; us
 
   useEffect(() => { void load(); }, [taskKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const act = async (action: () => Promise<unknown>, success: string, finished = false) => {
+  /**
+   * Task reads come from Camunda's search side, which lags behind its commands (DEC-18). After a
+   * claim or reassign, read until the new assignee shows, for up to 20 tries. A 404 on the way is
+   * expected: the task is briefly ASSIGNING while its listener runs, and the facade lists only
+   * CREATED tasks.
+   */
+  const loadUntilAssignee = async (assignee: string) => {
+    const tries = 20;
+    for (let i = 1; i <= tries; i++) {
+      try {
+        const d = await api.task(taskKey);
+        if (d.task.assignee === assignee || i === tries) {
+          setDetail(d);
+          return;
+        }
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 404) || i === tries) throw e;
+      }
+      await new Promise((resolve) => setTimeout(resolve, settleDelayMs));
+    }
+  };
+
+  const act = async (action: () => Promise<unknown>, success: string, finished = false, expectAssignee?: string) => {
     setBusy(true);
     setMessage(null);
     try {
       await action();
       setMessage(success);
       if (finished) setDone(true);
+      else if (expectAssignee) await loadUntilAssignee(expectAssignee);
       else await load();
     } catch (e) {
       setMessage(`Failed: ${messageOf(e)}`);
@@ -69,7 +98,7 @@ export function TaskPage({ taskKey, me, users }: { taskKey: number; me: User; us
 
       <div className="actions">
         {!task.assignee && isAdmin && task.elementId === TASK.TRIAGE && (
-          <button type="button" disabled={busy} onClick={() => act(() => api.claimTask(task.key), 'You claimed the task.')}>
+          <button type="button" disabled={busy} onClick={() => act(() => api.claimTask(task.key), 'You claimed the task.', false, me.username)}>
             Claim task
           </button>
         )}
@@ -82,7 +111,7 @@ export function TaskPage({ taskKey, me, users }: { taskKey: number; me: User; us
               ))}
             </select>
             <button type="button" disabled={busy || !reassignTo}
-              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${reassignTo}.`)}>
+              onClick={() => act(() => api.assignTask(task.key, reassignTo), `Reassigned to ${reassignTo}.`, false, reassignTo)}>
               Reassign
             </button>
           </>

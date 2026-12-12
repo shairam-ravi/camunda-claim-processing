@@ -147,6 +147,13 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 - **Notifications (R-4):** the bell polls every 5 s with `afterId`. "Unread" is the highest id seen, kept in the browser per user, because marking read on the server isn't in the plan.
 - **Simulated email (DEC-9):** the button sends the claims of `samples/three-claims.csv` with a fresh Message-ID; "Resend last email" repeats the Message-ID to show duplicate detection (R-1.3).
 
+## DEC-18 Job polling timeouts and Camunda's read lag (found by the smoke test, step 9)
+- **Lost jobs:** each worker's job poll is held by the gateway for up to 10 s (`worker.defaults.request-timeout`), and the client gives up 1 s later (`request-timeout-offset`). Against the Compose stack the gateway sometimes answered more than 1 s late: all pollers failed together with `SocketTimeoutException: 11000 MILLISECONDS`. Jobs handed out in such a late answer stayed locked to nobody until the 5-minute job timeout. The smoke test saw `record-decision` stall for 5 minutes, and a `task-notify` listener leave a task stuck in `ASSIGNING`.
+- **Fix:** `camunda.client.request-timeout-offset: PT10S`, so the client waits up to 20 s for a 10 s poll. Backstop: `camunda.client.worker.defaults.timeout: PT30S`, so a job still lost comes back in 30 s. Redelivery is safe because every worker is idempotent, and each handler takes milliseconds.
+- **Evidence:** before, 24 poll timeouts in 3 minutes and 1 of 3 smoke runs failed; after, 0 timeouts and 5 of 5 runs passed.
+- **Not found:** why the gateway answers late. Camunda logs nothing at those moments and has spare memory. Job streaming (`stream-enabled`, gRPC push) would avoid long polls, but adds a second channel to run; not needed now.
+- **Read lag:** task reads use Camunda's search API, fed by its exporter, so they lag a moment behind commands. A task is also briefly `ASSIGNING` (not listed) while its listener runs. After a claim or reassign, the task page reads again until the new assignee shows, treating a 404 on the way as "not yet". Completion checks the assignee on the same read side, so the page only offers the form once that check would pass.
+
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**
   - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.
