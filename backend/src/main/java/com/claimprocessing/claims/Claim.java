@@ -132,6 +132,29 @@ public class Claim {
     this.duplicateOf = otherClaimId;
   }
 
+  /** R-5.3: the parent process records the decision its verification child returned (DEC-3). */
+  public void recordDecision(String decision, String reason, String decidedBy, Instant decidedAt) {
+    this.decision = decision;
+    this.decisionReason = reason;
+    this.decidedBy = decidedBy;
+    this.decidedAt = decidedAt;
+    this.status = ClaimStatus.DECIDED;
+  }
+
+  /** R-3.3: compensation puts the claim back exactly as it was before the decision was recorded. */
+  public void restoreDecisionState(
+      ClaimStatus status, String decision, String reason, String decidedBy, Instant decidedAt) {
+    this.status = status;
+    this.decision = decision;
+    this.decisionReason = reason;
+    this.decidedBy = decidedBy;
+    this.decidedAt = decidedAt;
+  }
+
+  public void cancel() {
+    this.status = ClaimStatus.CANCELLED;
+  }
+
   public Long getId() { return id; }
   public Long getRequestId() { return requestId; }
   public String getClaimNumber() { return claimNumber; }

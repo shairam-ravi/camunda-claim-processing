@@ -81,6 +81,16 @@ These were added in Flyway V1 during step 3, and recorded here afterwards.
 - **Residual risk of DEC-8:** the process is started inside the transaction. If the commit itself fails after a successful start, a process instance exists without a saved request. The workers must treat an unknown `requestId` as a no-op, which is covered in step 5. Production uses the outbox instead (DEC-8).
 - **Demo duplicates:** re-sending the sample CSV under a new Message-ID creates a new request, with its claims flagged `duplicate_of` the earlier ones (R-1.3). A repeated Message-ID creates nothing.
 
+## DEC-13 Worker details (step 5)
+- **Thin adapters, transactional services.** Each `@JobWorker` passes the job key and variables to `DecisionService` or `RequestLifecycleService`, whose methods are `@Transactional`. If a worker throws, the transaction rolls back and the starter fails the job, so it is retried and then becomes an incident (O-2).
+- **Idempotency marker without aborting the transaction.** The `claim_event` row is written first with `insert … on conflict on constraint claim_event_job_uk do nothing`. If 0 rows are inserted, the job already ran, so it's a no-op. A caught unique-key exception would leave the Postgres transaction aborted, so we don't use one.
+- **Exact revert.** The `DECISION_RECORDED` payload stores the claim's state before the decision: status, decision, reason, decided-by and decided-at. `revert-decision` restores exactly that state. If the claim has no recorded decision, it changes nothing and writes no audit row.
+- **Unknown `requestId` is a no-op** (the residual risk in DEC-12). A claim that is not part of the request means inconsistent data, so the worker throws and the job becomes an incident. So does a decision other than APPROVED or REJECTED.
+- **Request status:** `record-decision` moves the request to `AWAITING_APPROVAL`, from `TRIAGE` or `IN_VERIFICATION` only. It does this with a targeted update, so parallel multi-instance jobs can't overwrite each other. Recording only starts once every verification child has finished.
+- **Claims at the end:** `mark-request-cancelled` (R-3.3) **and** `mark-request-rejected` (R-3.2) set every open claim to `CANCELLED`, each with a `CANCELLED` audit event. That way no claim of a closed request stays `RECEIVED`.
+- **Tests:** the path CPT classes turn off the real workers (`camunda.client.worker.defaults.enabled=false`), so only their mocks take jobs. `ClaimRequestWorkersProcessTest` runs the real workers end to end.
+- **Not audited yet:** request-level status changes. `claim_event` is per claim and there's no request audit table in the V1 schema. So O-1 is met for claims but not yet for request status changes. Closing that gap needs a schema change, which means a plan change and approval first.
+
 ## DEC-10 BPMN layout done by hand in Desktop Modeler
 - **Decision:**
   - The `bpmn-modeler` skill writes the semantic XML plus a coarse placeholder layout (one row per lane, straight edges), only so the files can be opened.

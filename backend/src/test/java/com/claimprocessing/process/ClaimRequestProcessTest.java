@@ -27,7 +27,7 @@ import com.claimprocessing.TestcontainersConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-@SpringBootTest
+@SpringBootTest(properties = "camunda.client.worker.defaults.enabled=false") // path tests: mocked workers only
 @Import(TestcontainersConfiguration.class)
 @CamundaSpringProcessTest
 class ClaimRequestProcessTest {

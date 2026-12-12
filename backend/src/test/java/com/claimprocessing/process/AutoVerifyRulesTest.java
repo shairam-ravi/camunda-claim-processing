@@ -15,7 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /** R-5.1: one row per DMN rule, including the catch-all INCONCLUSIVE row (DEC-4). */
-@SpringBootTest
+@SpringBootTest(properties = "camunda.client.worker.defaults.enabled=false") // path tests: mocked workers only
 @Import(TestcontainersConfiguration.class)
 @CamundaSpringProcessTest
 class AutoVerifyRulesTest {

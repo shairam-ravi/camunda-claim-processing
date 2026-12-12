@@ -46,6 +46,15 @@ Every test names the requirement ID it proves (from `docs/REQUIREMENTS.md`), for
 | **`cancelDuringOutcomeApprovalRevertsRecordedDecisions`** | R-3.3. The compensation handler `revert-decision` runs **once per claim**, then "Mark request cancelled" runs and the process ends at "Request cancelled". |
 | **`cancelDuringVerificationTerminatesChildrenWithoutCompensation`** | R-3.3. The children are terminated, and `revert-decision` **never** runs, because nothing was recorded. |
 
+The tests above use mocked workers only: their Spring context sets `camunda.client.worker.defaults.enabled=false`. `ClaimRequestWorkersProcessTest` runs the **real** step-5 workers through the same BPMN against Postgres:
+
+| Test | Proves |
+|---|---|
+| `recordsDecisionsThenFinalizes` | R-5.3, O-1. Each decision is in the `claim` row with a `DECISION_RECORDED` event. The request is `AWAITING_APPROVAL`, then `COMPLETED` with counts. |
+| `cancelDuringOutcomeApprovalRevertsDecisionsInDatabase` | R-3.3. Compensation leaves 3 `DECISION_REVERTED` events and the decisions cleared. The claims and the request are `CANCELLED`. |
+| `emptyTriageRejectsRequest` | R-3.2. The request is `REJECTED`. |
+| `technicalFailureBecomesIncident` | O-2. The worker throws, the job is retried, then an incident is raised. Nothing is recorded. |
+
 ## Idempotency and failure cases
 - Each worker is invoked twice with the same job key. The second call has no side effects: one audit row and one notification.
 - `revert-decision` puts the claim back to its state before the decision and writes `DECISION_REVERTED`. Running it twice is a no-op.
