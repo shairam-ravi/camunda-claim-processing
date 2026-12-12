@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ClaimView, RouteInput, User } from '../api';
 import { formatAmount, formatNumber } from '../format';
 import {
-  AUTO, completeBlocker, describeDuration, initialDrafts, isPerson, SKIP, SLA_UNITS, summarize, toRoutes,
+  AUTO, completeBlocker, describeDuration, initialDrafts, isPerson, SLA_UNITS, summarize, toRoutes,
   validateDrafts, type RouteDraft, type SlaUnit,
 } from '../triage';
 import { Button, ConfirmDialog, DataTable, Flag, MonoId } from './ui';
@@ -22,8 +22,9 @@ interface Props {
 }
 
 /**
- * UI-SPEC 5.3, R-3: route each claim to the rules, to a person (manual verification), or leave it
- * out (the claim is cancelled). One Route-to select per row; bulk routing for selected rows.
+ * UI-SPEC 5.3, R-3: route each claim to the rules or to a person (manual verification). One
+ * Route-to select per row; bulk routing for selected rows. Routing nothing means rejecting the
+ * whole request (R-3.2).
  */
 export function TriageForm({
   requestRef, claims, users, onComplete, onReject, busy = false, readOnly = false, serverErrors = {},
@@ -55,7 +56,6 @@ export function TriageForm({
     <>
       <option value={AUTO}>Auto (rules)</option>
       {users.map((u) => <option key={u.username} value={u.username}>{u.displayName}</option>)}
-      <option value={SKIP}>Don't route (cancel claim)</option>
     </>
   );
 
@@ -163,7 +163,6 @@ function SlaCell({ draft, claim, editing, readOnly, onEdit, onReset, onChange }:
   onReset: () => void;
   onChange: (change: Partial<RouteDraft>) => void;
 }) {
-  if (draft.route === SKIP) return <span className="muted">—</span>;
   const fallback = describeDuration(claim.defaultSla);
 
   if (!editing || readOnly) {

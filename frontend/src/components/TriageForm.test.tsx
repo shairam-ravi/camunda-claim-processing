@@ -25,12 +25,12 @@ function form(claims: ClaimView[], over: Partial<Parameters<typeof TriageForm>[0
 }
 
 describe('TriageForm (R-3, UI-SPEC 5.3)', () => {
-  it('R-3: one Route-to select per claim, starting on Auto (rules), listing every user and Don\'t route', () => {
+  it('R-3: one Route-to select per claim, starting on Auto (rules), listing every user and no way to leave a claim out', () => {
     form([claim(1)]);
     const select = screen.getByLabelText('Route CN-1 to');
     expect(select).toHaveValue('AUTO');
     const options = Array.from(select.querySelectorAll('option')).map((o) => o.textContent);
-    expect(options).toEqual(['Auto (rules)', 'Avery Admin', 'Casey Handler', 'Drew Handler', 'Don\'t route (cancel claim)']);
+    expect(options).toEqual(['Auto (rules)', 'Avery Admin', 'Casey Handler', 'Drew Handler']);
   });
 
   it('R-3, R-7: picking a person routes MANUAL to them; an edited SLA is sent with it', async () => {
@@ -56,15 +56,6 @@ describe('TriageForm (R-3, UI-SPEC 5.3)', () => {
     expect(document.body.textContent).not.toMatch(/\bP(T?\d)/);
   });
 
-  it('R-3.2: Don\'t route leaves the claim out and needs no SLA', async () => {
-    const user = userEvent.setup();
-    const { onComplete } = form([claim(1), claim(2)]);
-    await user.selectOptions(screen.getByLabelText('Route CN-2 to'), 'SKIP');
-    expect(screen.queryByRole('button', { name: 'Edit SLA for CN-2' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Complete triage' }));
-    expect(onComplete).toHaveBeenCalledWith([{ claimId: 1, mode: 'AUTO' }]);
-  });
-
   it('R-7: an invalid SLA is shown under its row and disables Complete triage with the reason', async () => {
     const user = userEvent.setup();
     const { onComplete } = form([claim(1)]);
@@ -77,14 +68,6 @@ describe('TriageForm (R-3, UI-SPEC 5.3)', () => {
     expect(complete).toHaveAccessibleDescription('Fix the SLA marked below.');
     await user.click(complete);
     expect(onComplete).not.toHaveBeenCalled();
-  });
-
-  it('R-3.2: with every claim unrouted, Complete is disabled and points to Reject', async () => {
-    const user = userEvent.setup();
-    form([claim(1)]);
-    await user.selectOptions(screen.getByLabelText('Route CN-1 to'), 'SKIP');
-    expect(screen.getByRole('button', { name: 'Complete triage' }))
-      .toHaveAccessibleDescription('No claim is routed. To reject the request, use Reject whole request.');
   });
 
   it('R-3.2: Reject whole request asks first, then completes triage with no routes', async () => {
@@ -105,7 +88,9 @@ describe('TriageForm (R-3, UI-SPEC 5.3)', () => {
     await user.click(screen.getByLabelText('Select CN-1'));
     await user.click(screen.getByLabelText('Select CN-3'));
     expect(screen.getByText('2 selected')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Route selected claims to'), 'handler2');
+    const bulk = screen.getByLabelText('Route selected claims to');
+    expect(Array.from(bulk.querySelectorAll('option')).map((o) => o.textContent)).not.toContain('Don\'t route (cancel claim)');
+    await user.selectOptions(bulk, 'handler2');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByLabelText('Route CN-1 to')).toHaveValue('handler2');
     expect(screen.getByLabelText('Route CN-2 to')).toHaveValue('AUTO');

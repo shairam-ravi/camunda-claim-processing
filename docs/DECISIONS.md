@@ -190,7 +190,7 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
   - Notifications and My tasks are polled once by a shared `LiveProvider` (5 s, unchanged), so the bell, the menu badge and later screens read the same data.
 - **Adapted to the system** (the UI pack was designed without the backend):
   - **No sender messages.** The system never contacts the sender, so the Reject dialog drops "The sender is informed" and the approve-outcome footnote drops "The sender is told the outcome".
-  - **"Don't route" stays.** It's an option in Route to, because the system routes some claims and cancels the rest (that's how a duplicate is dropped).
+  - **Every claim is routed (changed 2026-12-13).** Route to offers only Auto (rules) or a person, as R-3 says ("each claim" to automatic or manual verification). An earlier "Don't route (cancel claim)" option was removed: it cancelled a claim without recording a reason, and it overlapped with rejecting at verification. A suspected duplicate now goes to verification and is rejected there, with a written reason in the audit log. Routing none is still possible only through Reject whole request (R-3.2). `TriageService` still accepts a partial set of routes and cancels the rest, but the UI no longer sends one. The "Not routed" labels stay, for claims cancelled before this change.
   - **Auto rows show an SLA.** Instead of "—", they show the default SLA "if rules need review", because the manual-review task runs on that claim's SLA.
   - **SLA units:** minutes, hours and days. The demo's SLA-breach step uses 1 minute.
   - **Upload limit:** "up to 10 MB" (the backend limit), not 5 MB.
@@ -203,7 +203,7 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
   - **Derived in the frontend:** task claim counts are joined from `GET /api/requests` by reference. Request paging ("Showing 20 of N", Load more) works over the latest 100 the API returns. Filter counts are computed in the browser. Triage 400s are mapped to rows by their `Claim <id>:` prefix.
   - **Read state stays in the browser** (DEC-17), per notification id. From the notifications slice on, an item is marked read when clicked or with Mark all read, not just by opening the bell.
   - **Triage (slice 5):**
-    - Rejecting is only done through "Reject whole request…", with a confirmation. When every claim is set to "Don't route", Complete triage is disabled and its reason points there. Before, the submit button changed its label to "Reject request".
+    - Rejecting is only done through "Reject whole request…", with a confirmation. Before, the submit button changed its label to "Reject request".
     - The duplicate flag names the earlier claim's number when that claim is in the same request, and says just "Possible duplicate" otherwise. `duplicateOf` is an internal id, which means nothing to a user.
     - A 404 when completing means someone else completed the task meanwhile, because the facade only lists open tasks. It gets the same "Back to my tasks" banner as a 409. Usernames in backend messages are shown as display names.
     - Reassigning asks for confirmation on every task page, not only triage, because the control is shared.

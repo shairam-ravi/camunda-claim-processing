@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClaimView } from './api';
 import {
-  AUTO, completeBlocker, describeDuration, initialDrafts, parseClaimError, SKIP, summarize, toRoutes, validateDrafts,
+  AUTO, completeBlocker, describeDuration, initialDrafts, parseClaimError, summarize, toRoutes, validateDrafts,
   type RouteDraft,
 } from './triage';
 
@@ -34,10 +34,6 @@ describe('triage rules (R-3)', () => {
     }
   });
 
-  it('R-3.2: a claim left unrouted needs no SLA, even a bad one', () => {
-    expect(validateDrafts([draft({ route: SKIP, slaAmount: 'x' })])).toEqual({});
-  });
-
   it('R-7: the SLA is sent as an ISO-8601 duration built from the number and unit', () => {
     expect(toRoutes([
       draft({ claimId: 1, slaAmount: '30', slaUnit: 'MINUTES' }),
@@ -46,11 +42,10 @@ describe('triage rules (R-3)', () => {
     ]).map((r) => r.slaDuration)).toEqual(['PT30M', 'PT8H', 'P2D']);
   });
 
-  it('R-3, R-3.2: a person means MANUAL with that assignee; unrouted claims are left out; a blank SLA uses the default', () => {
+  it('R-3: every claim is routed: a person means MANUAL with that assignee; a blank SLA uses the default', () => {
     expect(toRoutes([
       draft({ claimId: 1, route: AUTO }),
       draft({ claimId: 2, route: 'handler2', slaAmount: '1', slaUnit: 'HOURS' }),
-      draft({ claimId: 3, route: SKIP }),
     ])).toEqual([
       { claimId: 1, mode: 'AUTO' },
       { claimId: 2, mode: 'MANUAL', assignee: 'handler2', slaDuration: 'PT1H' },
@@ -61,17 +56,15 @@ describe('triage rules (R-3)', () => {
     expect(summarize([
       draft({ claimId: 1 }), draft({ claimId: 2 }),
       draft({ claimId: 3, route: 'handler1' }), draft({ claimId: 4, route: 'handler1' }),
-      draft({ claimId: 5, route: 'handler2' }), draft({ claimId: 6, route: SKIP }),
-    ], nameOf)).toBe('2 to rules, 3 to people, 1 not routed · Casey Handler 2, Drew Handler 1 will be notified');
+      draft({ claimId: 5, route: 'handler2' }),
+    ], nameOf)).toBe('2 to rules, 3 to people · Casey Handler 2, Drew Handler 1 will be notified');
     expect(summarize([draft({ claimId: 1 })], nameOf)).toBe('1 to rules');
   });
 
-  it('UI-SPEC 5.3: Complete triage is blocked, with a reason, when nothing can be routed or an SLA is invalid', () => {
+  it('UI-SPEC 5.3: Complete triage is blocked, with a reason, when there is nothing to route or an SLA is invalid', () => {
     expect(completeBlocker([])).toBe('This request has no claims to route. Use Reject whole request.');
-    expect(completeBlocker([draft({ route: SKIP })]))
-      .toBe('No claim is routed. To reject the request, use Reject whole request.');
     expect(completeBlocker([draft({ slaAmount: '1.5' })])).toBe('Fix the SLA marked below.');
-    expect(completeBlocker([draft({}), draft({ claimId: 2, route: SKIP })])).toBeNull();
+    expect(completeBlocker([draft({}), draft({ claimId: 2, route: 'handler1' })])).toBeNull();
   });
 
   it('UI-SPEC 5.3: a backend validation message is matched to its claim row', () => {
