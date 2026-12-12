@@ -5,6 +5,7 @@ import { RequestsPage } from './components/RequestsPage';
 import { TaskList } from './components/TaskList';
 import { TaskPage } from './components/TaskPage';
 import { UserSwitcher } from './components/UserSwitcher';
+import { ToastProvider } from './components/ui';
 import { LiveProvider, useLive } from './live';
 import { UsersProvider } from './users';
 
@@ -83,12 +84,14 @@ export function App() {
 
   return (
     <UsersProvider value={users}>
+      <ToastProvider>
       <LiveProvider key={me.username} username={me.username}>
         <Shell route={route} me={me} title={title}
           tools={<>{switcher}<NotificationBell key={me.username} username={me.username} /></>}>
           {page}
         </Shell>
       </LiveProvider>
+      </ToastProvider>
     </UsersProvider>
   );
 }
