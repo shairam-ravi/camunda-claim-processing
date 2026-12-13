@@ -21,7 +21,7 @@ export default defineConfig({
     {
       command: `${mvnw} -q spring-boot:run -Dspring-boot.run.profiles=demo`,
       cwd: '../backend',
-      url: 'http://localhost:8081/api/users',
+      url: 'http://127.0.0.1:8081/api/users',
       timeout: 240_000,
       reuseExistingServer: true,
       // In CI the backend's log goes into the job output, so a failure can be traced.

@@ -179,6 +179,8 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 
 **Plan change (2026-12-12, approved by the user after step 5):** step 5 is extended with the `request_event` table (Flyway V2) and `RequestStatusService`, so that O-1 also covers request status changes. Rejected requests cancel their claims (R-3.2 clarification). No BPMN change. See DEC-13 and DEC-14.
 
+**Plan change (2026-12-13, approved by the user):** the demo stack listens on this machine only (backend, Postgres, Camunda bound to 127.0.0.1). See DEC-5.
+
 **Plan change (2026-12-13, decided by the user):** assignment audit (O-1) is not built. Status changes and decisions are already audited, which is enough for now. See the O-1 clarification and DEC-16.
 
 **Plan change (2026-12-13, approved by the user):** a GitHub Actions CI workflow (frontend, BPMN lint, backend, then the e2e smoke test), with branch protection on `master` requiring all four to pass. See TESTING.md (CI).

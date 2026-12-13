@@ -107,7 +107,7 @@ CPT runs log this line at ERROR from the Camunda container (logger `tc.camunda`)
 
 | Job | What it runs |
 |---|---|
-| `frontend` | `npm ci`, `npm run typecheck`, `npm test`, `npm run build` |
+| `frontend` | `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, and the setup-script tests (`node --test scripts/`), which also check that Docker Compose publishes ports on 127.0.0.1 only |
 | `bpmn-lint` | the `bpmn-modeler` lint; any error fails the job |
 | `backend` | `./mvnw -B test` (Docker is available on the runner for Testcontainers); test reports are uploaded on failure |
 | `e2e` | after the other three pass: `node scripts/setup.mjs` (random throwaway `infra/.env`, dependencies, Compose stack, waits for Camunda), Chromium with its system libraries, then the Playwright smoke test. In CI the backend log is part of the job output; traces and Compose logs are uploaded on failure |

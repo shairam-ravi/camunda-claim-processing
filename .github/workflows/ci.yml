@@ -40,6 +40,8 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Setup script and config checks (node --test)
+        run: node --test ../scripts/
 
   bpmn-lint:
     name: bpmn-lint
