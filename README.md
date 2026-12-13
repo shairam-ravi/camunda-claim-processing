@@ -1,5 +1,7 @@
 # Claim processing (Camunda 8 MVP)
 
+[![CI](https://github.com/shairam-ravi/camunda-claim-processing/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/shairam-ravi/camunda-claim-processing/actions/workflows/ci.yml)
+
 Claim requests arrive by upload or (simulated) email, an admin triages each claim to the rules
 (DMN) or to a handler, handlers verify, and the admin approves the outcome. Cancelling a request
 after its decisions are recorded reverts them (compensation).

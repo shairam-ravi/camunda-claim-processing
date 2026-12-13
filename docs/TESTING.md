@@ -101,6 +101,19 @@ CPT runs log this line at ERROR from the Camunda container (logger `tc.camunda`)
 - Camunda internals.
 - How the BPMN diagrams look visually. The lint script checks structure and that every element has diagram data.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request into `master`, every push to `master`, and by hand (Actions → CI → Run workflow). A newer push cancels a run still going on the same branch.
+
+| Job | What it runs |
+|---|---|
+| `frontend` | `npm ci`, `npm run typecheck`, `npm test`, `npm run build` |
+| `bpmn-lint` | the `bpmn-modeler` lint; any error fails the job |
+| `backend` | `./mvnw -B test` (Docker is available on the runner for Testcontainers); test reports are uploaded on failure |
+| `e2e` | after the other three pass: `node scripts/setup.mjs` (random throwaway `infra/.env`, dependencies, Compose stack, waits for Camunda), Chromium with its system libraries, then the Playwright smoke test. In CI the backend log is part of the job output; traces and Compose logs are uploaded on failure |
+
+No secrets are stored in GitHub. Branch protection on `master` requires all four jobs to pass before a pull request can be merged.
+
 ## Commands
 - `./mvnw test` in `backend/`. Needs Docker for CPT and Postgres.
 - `node .claude/skills/bpmn-modeler/scripts/lint.mjs`

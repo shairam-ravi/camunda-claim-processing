@@ -10,7 +10,8 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 45_000 }, // async tasks + 5 s polling + one lost-job redelivery (30 s job timeout, DEC-18)
   workers: 1,
-  reporter: [['list']],
+  // In CI, also annotate failures on the pull request.
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: {
     baseURL: 'http://localhost:5173',
     ...devices['Desktop Chrome'],
@@ -23,6 +24,8 @@ export default defineConfig({
       url: 'http://localhost:8081/api/users',
       timeout: 240_000,
       reuseExistingServer: true,
+      // In CI the backend's log goes into the job output, so a failure can be traced.
+      stdout: process.env.CI ? 'pipe' : 'ignore',
     },
     {
       command: 'npm run dev -- --strictPort',
