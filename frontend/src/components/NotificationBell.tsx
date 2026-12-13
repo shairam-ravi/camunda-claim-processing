@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Notification } from '../api';
 import { relativeDay, timeOfDay } from '../format';
 import { useLive } from '../live';
+import { setSoundEnabled, soundEnabled, unlockAudio } from '../sound';
 import { MonoId } from './ui';
 
 /**
@@ -52,6 +53,12 @@ export function NotificationBell({ username }: { username: string }) {
   const { notifications: items } = useLive();
   const [read, setRead] = useState<ReadState>(() => loadReadState(username));
   const [open, setOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState(soundEnabled);
+  const toggleSound = () => {
+    setSoundEnabled(!soundOn);
+    setSoundOn(!soundOn);
+    unlockAudio();
+  };
   const [tab, setTab] = useState<TabId>('all');
 
   // Close on Escape or on a click outside the bell, like any dropdown.
@@ -106,6 +113,10 @@ export function NotificationBell({ username }: { username: string }) {
         <div className="notif-panel" role="region" aria-labelledby="notif-title">
           <div className="notif-head">
             <h2 id="notif-title" className="notif-heading">Notifications</h2>
+            <button type="button" className="btn btn--ghost btn--small notif-sound" aria-label="Notification sound"
+              aria-pressed={soundOn} onClick={toggleSound}>
+              <span aria-hidden="true">{soundOn ? '🔔' : '🔕'}</span> {soundOn ? 'Sound on' : 'Sound off'}
+            </button>
             <button type="button" className="btn btn--ghost btn--small" disabled={unread === 0} onClick={markAllRead}>
               Mark all read
             </button>

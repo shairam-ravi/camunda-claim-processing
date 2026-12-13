@@ -237,6 +237,11 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - People sort by display name; text sorts naturally ("C-9" before "C-10") and ignores case; empty values go last either way. "Age" sorts youngest first; "Created" oldest first.
     - Each My tasks group sorts on its own. The breadcrumb's "Task n of N · Next" keeps the default My tasks order.
     - Sorting the triage table only reorders rows; routes, SLA edits and selections stay with their claim.
+  - **Notification sound (added 2026-12-13 at the user's request):**
+    - A short two-note chime made with the Web Audio API (no audio file). It plays only for notifications that need the user to act: Assigned to you, SLA breached, Triage overdue. "New task for your group" stays silent, because every admin gets one for every request.
+    - Only notifications that arrive while the page is open chime. The backlog loaded on opening the app or switching Acting as is silent: polling counts as caught up once a poll returns fewer than the API's 100. Several arrivals in one poll give one chime. It also plays when the tab is in the background.
+    - On by default; "Sound on / Sound off" in the notifications panel header (`aria-pressed`), remembered per browser under `claims.notificationSound`.
+    - Browsers allow sound only after the user clicks or types on the page, so audio is unlocked on the first click or key; until then the chime is skipped silently. Sound is never the only signal: the bell's count and label are unchanged.
   - **Task list affordances (fix after review, 2026-12-13):** task names in the task tables use the link colour (underlined on hover and focus), and rows highlight on hover, so it is clear they open the task. Under a collapsed Unclaimed group, "Showing 3 of N" sits next to an outlined "Show N more" button with a chevron and `aria-expanded`, replacing the borderless ghost button that was easy to miss.
 
 ## DEC-21 UI elements left out: each needs a backend change
