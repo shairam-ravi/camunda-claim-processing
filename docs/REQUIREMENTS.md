@@ -59,4 +59,5 @@ Scope is the **1.5-day MVP** in `docs/PLAN.md`. Items marked **[Deferred]** are 
 ### Operations
 - **O-1** Every change of status or assignment, and every decision recorded or reverted, is written to an append-only audit log.
   - *Clarification (2026-12-12):* this covers **request** status changes as well as claim changes. Claim events go to `claim_event`; request status changes go to `request_event` (from, to, actor, job key), starting with the request's receipt (DEC-14).
+  - *Clarification (2026-12-13, decided by the user):* assignments and reassignments between those steps are **not** audited for now. The audit log covers status changes of requests and claims, and decisions recorded or reverted, which is enough until a need arises. Ways to add assignment audit are in DEC-16.
 - **O-2** Workers are idempotent, so a retried job has no side effects. A technical failure becomes an incident after 3 retries.

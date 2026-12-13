@@ -179,6 +179,8 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 
 **Plan change (2026-12-12, approved by the user after step 5):** step 5 is extended with the `request_event` table (Flyway V2) and `RequestStatusService`, so that O-1 also covers request status changes. Rejected requests cancel their claims (R-3.2 clarification). No BPMN change. See DEC-13 and DEC-14.
 
+**Plan change (2026-12-13, decided by the user):** assignment audit (O-1) is not built. Status changes and decisions are already audited, which is enough for now. See the O-1 clarification and DEC-16.
+
 **Plan change (2026-12-13, approved by the user):** a GitHub Actions CI workflow (frontend, BPMN lint, backend, then the e2e smoke test), with branch protection on `master` requiring all four to pass. See TESTING.md (CI).
 
 **Plan change (2026-12-13, approved by the user):** a notification sound for actionable notifications (assigned, SLA breached, triage overdue), on by default with a toggle in the notifications panel. Frontend only. See DEC-20.
@@ -216,6 +218,7 @@ Each item dropped gets a one-line note under "Deferred (production)".
   - Version pins.
 
 ## Deferred (production)
+- **Assignment audit (O-1):** status changes and decisions are audited; assignment and reassignment steps aren't, until a need arises. Options A/B in DEC-16.
 - **Spring Security / login:** an act-as user switcher with an `X-User` header is enough to demo roles. Real authentication needs SSO/OIDC wiring, which isn't the point of the demo.
 - **SSE push:** polling every 5 seconds is simple and good enough. The SSE design is kept in `DECISIONS.md`.
 - **Team hierarchy:** admins see all tasks, so Group and Team merge into "All tasks". A manager tree adds data and UI for little demo value.
