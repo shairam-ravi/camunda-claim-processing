@@ -41,7 +41,7 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Setup script and config checks (node --test)
-        run: node --test ../scripts/
+        run: node --test ../scripts/setup.test.mjs
 
   bpmn-lint:
     name: bpmn-lint
