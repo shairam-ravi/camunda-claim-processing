@@ -1,0 +1,120 @@
+# CI: every pull request into master, every push to master, and on demand.
+# Four jobs: frontend, BPMN lint and backend run in parallel; the end-to-end smoke test runs once
+# they pass. No secrets: the e2e job's setup script writes a throwaway infra/.env with random
+# passwords, and the runner is discarded afterwards. See docs/TESTING.md ("CI").
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Unit and component tests (Vitest)
+        run: npm test
+      - name: Production build
+        run: npm run build
+
+  bpmn-lint:
+    name: bpmn-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .claude/skills/bpmn-modeler/scripts/package-lock.json
+      - run: npm ci
+        working-directory: .claude/skills/bpmn-modeler/scripts
+      - name: Lint BPMN and DMN (must report 0 errors)
+        run: node .claude/skills/bpmn-modeler/scripts/lint.mjs
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Tests (JUnit, Testcontainers, Camunda Process Test)
+        run: ./mvnw -B -ntp test
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports/
+          retention-days: 7
+
+  e2e:
+    name: e2e
+    needs: [frontend, bpmn-lint, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Set up the stack (random infra/.env, dependencies, Docker Compose, wait for Camunda)
+        run: node scripts/setup.mjs
+      - name: Install Chromium and its system libraries
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Playwright smoke test (starts the backend and the dev server)
+        run: npx playwright test
+        working-directory: frontend
+      - name: Docker Compose logs
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --no-color --tail 300 > compose.log || true
+      - name: Upload traces and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces-and-logs
+          path: |
+            frontend/test-results/
+            compose.log
+          retention-days: 7
