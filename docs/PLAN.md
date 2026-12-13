@@ -179,6 +179,8 @@ Process variables are IDs and routing fields only, plus the short `decision`/`re
 
 **Plan change (2026-12-12, approved by the user after step 5):** step 5 is extended with the `request_event` table (Flyway V2) and `RequestStatusService`, so that O-1 also covers request status changes. Rejected requests cancel their claims (R-3.2 clarification). No BPMN change. See DEC-13 and DEC-14.
 
+**Plan change (2026-12-13, requested by the user after the UI restyle):** uploading a request is admin-only. Handlers keep read access to the request list. See the R-1 clarification and DEC-12.
+
 **Plan change (2026-12-12, approved by the user after step 7):** step 8 adds two read endpoints the pages need, `GET /api/requests` and `GET /api/users`. Adding claims by hand in triage (R-1.2) is deferred. Assignment audit (O-1) stays open; see DEC-16.
 
 ### Cut line

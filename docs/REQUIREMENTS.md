@@ -20,6 +20,7 @@ Scope is the **1.5-day MVP** in `docs/PLAN.md`. Items marked **[Deferred]** are 
 
 ### Intake
 - **R-1** A claim request arrives by email or by file upload. One request can contain one or more claims.
+  - *Clarification (2026-12-13, decided by the user):* only **admins** upload requests. Handlers can see every request on the Requests page but can't create one: an upload by a handler is a 403. Email intake models an outside mailbox, so it has no acting user (DEC-12).
   - In the MVP, **email is simulated**: a demo-only endpoint feeds the same intake path as upload. Real IMAP intake is **[Deferred]**.
   - In the MVP, files are **CSV only**. XLSX is **[Deferred]**.
 - **R-1.1** Claims are generic. Core fields are claim number, type, claimant name and reference, amount, currency, incident date and description. Type-specific fields go into a **free-form** `attributes` map. Validating attributes against a schema per type is **[Deferred]**.

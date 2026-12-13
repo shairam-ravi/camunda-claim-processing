@@ -76,13 +76,11 @@ class IntakeControllerTest {
   }
 
   @Test
-  @DisplayName("R-1, U-1: any active user may upload; the sender is the acting user")
-  void handlerMayUpload() throws Exception {
-    when(intake.ingest(any())).thenReturn(ok());
+  @DisplayName("R-1, U-1: only admins may upload; a handler gets 403 and nothing is stored")
+  void handlerMayNotUpload() throws Exception {
+    mvc.perform(uploadAs("handler1", csv("a,b\n".getBytes()))).andExpect(status().isForbidden());
 
-    mvc.perform(uploadAs("handler1", csv("a,b\n".getBytes()))).andExpect(status().isCreated());
-
-    assertThat(sentSender()).isEqualTo("handler1");
+    verify(intake, never()).ingest(any());
   }
 
   @Test
