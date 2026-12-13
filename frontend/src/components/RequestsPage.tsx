@@ -89,6 +89,7 @@ export function RequestsPage({ me }: { me: User }) {
     });
   };
 
+  const isAdmin = me.role === 'ADMIN'; // R-1, U-1: only admins create requests (2026-12-13)
   const all = requests ?? [];
   const active = FILTERS.find((f) => f.id === filter)!;
   // Newest first (the API's order) until a column is chosen (slice 10); filter and page the sorted rows.
@@ -103,6 +104,7 @@ export function RequestsPage({ me }: { me: User }) {
 
   return (
     <section className="requests">
+      {isAdmin && (
       <div className="intake panel">
         <div className="intake-group">
           <label htmlFor={fileId} className="field-label">CSV file</label>
@@ -134,6 +136,7 @@ export function RequestsPage({ me }: { me: User }) {
           )}
         </div>
       </div>
+      )}
 
       {success && <p className="success-line">{success.text}</p>}
       {actionError && <ErrorBanner message={actionError} />}
@@ -142,7 +145,11 @@ export function RequestsPage({ me }: { me: User }) {
       {requests === undefined && !error && <Skeleton rows={5} label="Loading requests" />}
 
       {requests !== undefined && all.length === 0 && (
-        <EmptyState>No requests yet. Upload a CSV or simulate an email.</EmptyState>
+        <EmptyState>
+          {isAdmin
+            ? 'No requests yet. Upload a CSV or simulate an email.'
+            : 'No requests yet. An admin uploads them or they arrive by email.'}
+        </EmptyState>
       )}
 
       {all.length > 0 && (

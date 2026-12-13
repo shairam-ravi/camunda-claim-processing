@@ -29,8 +29,9 @@ public class IntakeController {
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<IntakeResult> upload(
-      // U-1: any active user may upload; the acting user is the sender, and the receipt's audit actor.
+      // U-1: only admins may upload (clarified 2026-12-13); the uploader is the sender and the receipt's audit actor.
       CurrentUser user, @RequestParam("file") MultipartFile file) throws IOException {
+    user.requireAdmin();
     if (file.isEmpty()) {
       throw new InvalidUploadException("The uploaded file is empty");
     }

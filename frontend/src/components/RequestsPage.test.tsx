@@ -205,4 +205,19 @@ describe('RequestsPage (UI-SPEC 5.1, slice 3)', () => {
     expect(refs()).toEqual(['REQ-A', 'REQ-B']);
     expect(screen.queryByRole('button', { name: /^Action/ })).not.toBeInTheDocument();
   });
+
+  it('R-1, U-1: handlers see the requests but cannot create one: no upload or email controls', async () => {
+    vi.mocked(api.requests).mockResolvedValue([request('REQ-1')]);
+    show(handler);
+    expect(await screen.findByRole('row', { name: /REQ-1/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText('CSV file')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Simulate email' })).not.toBeInTheDocument();
+  });
+
+  it('R-1, U-1: a handler with no requests gets an empty state without the admin-only next step', async () => {
+    vi.mocked(api.requests).mockResolvedValue([]);
+    show(handler);
+    expect(await screen.findByText('No requests yet. An admin uploads them or they arrive by email.')).toBeInTheDocument();
+  });
 });
