@@ -237,6 +237,7 @@ Decided 2026-12-12 with the user: fix five findings now, record three as known l
     - People sort by display name; text sorts naturally ("C-9" before "C-10") and ignores case; empty values go last either way. "Age" sorts youngest first; "Created" oldest first.
     - Each My tasks group sorts on its own. The breadcrumb's "Task n of N · Next" keeps the default My tasks order.
     - Sorting the triage table only reorders rows; routes, SLA edits and selections stay with their claim.
+  - **Task list affordances (fix after review, 2026-12-13):** task names in the task tables use the link colour (underlined on hover and focus), and rows highlight on hover, so it is clear they open the task. Under a collapsed Unclaimed group, "Showing 3 of N" sits next to an outlined "Show N more" button with a chevron and `aria-expanded`, replacing the borderless ghost button that was easy to miss.
 
 ## DEC-21 UI elements left out: each needs a backend change
 - **Decision:** These UI-SPEC elements aren't built, because the API doesn't return the data and API contracts are out of scope for the restyle (DEC-20). Each lists the change that would enable it.

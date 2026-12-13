@@ -30,4 +30,11 @@ describe('Design tokens (UI-SPEC 2, slice 1)', () => {
     );
     expect(offenders).toEqual([]);
   });
+
+  it('UI-SPEC 4: task names in task tables look like links (link colour, not body ink)', () => {
+    const css = sources['/src/styles/screens.css'];
+    const rule = /\.task-queue \.data-table tbody th a \{([^}]*)\}/.exec(css);
+    expect(rule, 'task link rule').not.toBeNull();
+    expect(rule![1]).toContain('color: var(--color-accent)');
+  });
 });

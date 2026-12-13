@@ -80,6 +80,20 @@ describe('My tasks (UI-SPEC 5.2, slice 4)', () => {
     expect(within(unclaimed).getAllByRole('row')).toHaveLength(6);
   });
 
+  it('UI-SPEC 5.2: the expand control is a visible outlined button that says what is hidden and its state', async () => {
+    const user = userEvent.setup();
+    mine = [1, 2, 3, 4].map((k) => task(k, 'Triage claims', null));
+    show(admin, 'mine');
+    const unclaimed = await screen.findByRole('region', { name: 'Unclaimed in claims-admins' });
+    expect(within(unclaimed).getByText('Showing 3 of 4')).toBeInTheDocument();
+    const more = within(unclaimed).getByRole('button', { name: 'Show 1 more' });
+    expect(more).toHaveClass('btn--secondary');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await user.click(more);
+    expect(within(unclaimed).getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(unclaimed).queryByText(/^Showing/)).not.toBeInTheDocument();
+  });
+
   it('R-2: Claim assigns the group task to the acting user and refreshes the list', async () => {
     const user = userEvent.setup();
     mine = [task(1, 'Triage claims', null)];
