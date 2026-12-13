@@ -150,9 +150,13 @@ function UnclaimedTable({ label, tasks, counts, claiming, onClaim }: {
         ))}
       </DataTable>
       {sorted.length > COLLAPSED && (
-        <Button variant="ghost" small onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show fewer' : `Show ${sorted.length - COLLAPSED} more`}
-        </Button>
+        <div className="group-more">
+          {!expanded && <p className="note">Showing {COLLAPSED} of {sorted.length}</p>}
+          <Button variant="secondary" small aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Show fewer' : `Show ${sorted.length - COLLAPSED} more`}
+            <span className="chevron" aria-hidden="true">{expanded ? '▴' : '▾'}</span>
+          </Button>
+        </div>
       )}
     </>
   );
