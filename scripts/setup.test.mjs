@@ -74,3 +74,11 @@ test('reports keys still set to the example placeholder value', () => {
 test('a key with an empty value counts as missing', () => {
   assert.deepEqual(missingKeys(example, 'POSTGRES_PASSWORD=\nCAMUNDA_DB_PASSWORD=z\nCLAIMS_DB_PASSWORD=y'), ['POSTGRES_PASSWORD']);
 });
+
+test('Docker Compose publishes every port on 127.0.0.1 only, not on the network', async () => {
+  const { readFileSync } = await import('node:fs');
+  const compose = readFileSync(new URL('../infra/docker-compose.yml', import.meta.url), 'utf8');
+  const published = [...compose.matchAll(/^\s*-\s*"([^"]+)"/gm)].map((m) => m[1]).filter((p) => /^\S*\d+:\d+$/.test(p));
+  assert.ok(published.length >= 4, `expected the published ports, found ${published.join(', ')}`);
+  for (const p of published) assert.match(p, /^127\.0\.0\.1:\d+:\d+$/, `port ${p} is reachable from the network`);
+});

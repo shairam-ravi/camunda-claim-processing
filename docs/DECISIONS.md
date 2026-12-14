@@ -37,6 +37,7 @@ Short records of why the system is built the way it is. Each entry says what was
 - **Risk accepted:** anyone can act as anyone. This is fine for a local demo only.
   - `GET /api/users` is open without `X-User` (decided 2026-12-12): the switcher needs the user list before anyone is chosen. It returns usernames, display names and roles only, and adds no risk beyond act-as itself, since any of those names can be sent as `X-User` anyway. With production auth it goes behind login like everything else.
 
+- **This machine only (2026-12-13, approved by the user):** because act-as trusts `X-User`, nothing the demo runs is reachable from the network. The backend listens on `127.0.0.1` (`server.address`, overridable with `SERVER_ADDRESS` on purpose), and Docker Compose publishes Postgres, Camunda (8080, 26500, 9600) on `127.0.0.1` only. Local connections use `127.0.0.1` rather than `localhost`, which on Windows can resolve to IPv6 `::1` first. Checked by `ServerBindingTest` and the setup-script tests in CI.
 ## DEC-6 Notifications by polling (MVP); SSE design kept for production
 - **MVP:** Workers write `notification` rows, which are idempotent on `(recipient, type, task_key)`. The UI polls `GET /api/notifications?afterId=<last>` and the task lists every 5 seconds. Email goes through the `EmailSender` interface, implemented by `LoggingEmailSender`.
 - **Production design (SSE):**

@@ -7,7 +7,7 @@ spring:
     # Run from backend/ (mvnw, Playwright). Optional: tests use Testcontainers and need no .env.
     import: optional:file:../infra/.env[.properties]
   datasource:
-    url: jdbc:postgresql://localhost:5432/claims
+    url: jdbc:postgresql://127.0.0.1:5432/claims
     username: claims
     password: ${CLAIMS_DB_PASSWORD:}
   jpa:
@@ -24,12 +24,14 @@ spring:
 
 server:
   port: 8081   # Camunda uses 8080
+  # DEC-5: act-as trusts X-User, so listen on this machine only. SERVER_ADDRESS=0.0.0.0 opens it on purpose.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 camunda:
   client:
     mode: self-managed
-    grpc-address: http://localhost:26500
-    rest-address: http://localhost:8080
+    grpc-address: http://127.0.0.1:26500
+    rest-address: http://127.0.0.1:8080
     # DEC-18: job polls are held 10 s by the gateway, which sometimes answers more than the default
     # 1 s offset late. The client had then already given up, and any jobs in that answer stayed
     # locked to nobody until the job timeout. Wait up to 10 s longer for the answer.
