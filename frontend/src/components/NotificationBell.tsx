@@ -6,23 +6,26 @@ import { setSoundEnabled, soundEnabled, unlockAudio } from '../sound';
 import { MonoId } from './ui';
 
 /**
- * Read state is kept in the browser, because the API has no mark-read endpoint (DEC-17, DEC-21):
- * everything up to {@code upTo} is read, plus the ids clicked since. Mark all read moves
- * {@code upTo}. The old bell stored only the highest id seen; that value becomes {@code upTo}.
+ * Read state is kept in the browser, because the API has no mark-read endpoint (DEC-17, DEC-21).
+ * Mark all read stores the newest notification seen (id and time): anything at or before both is
+ * read. Clicked items are stored as "id@time". Ids alone are not enough: after a database reset the
+ * ids start again from 1, and new notifications would look already read; their times are newer.
+ * Read state saved by older versions (id only) is ignored, so it can't hide new notifications.
  */
-interface ReadState { upTo: number; ids: number[] }
+interface ReadState { upTo: { id: number; at: string } | null; read: string[] }
 
-const readKey = (username: string) => `claims.readNotifications.${username}`;
-const legacySeenKey = (username: string) => `claims.seenNotification.${username}`;
+const readKey = (username: string) => `claims.readNotifications.v2.${username}`;
+const itemKey = (n: Notification) => `${n.id}@${n.createdAt}`;
+const time = (iso: string) => Date.parse(iso) || 0;
 
 function loadReadState(username: string): ReadState {
   try {
     const stored = localStorage.getItem(readKey(username));
     if (stored) return JSON.parse(stored) as ReadState;
   } catch {
-    // unreadable: start again from the old marker
+    // unreadable: start with nothing read
   }
-  return { upTo: Number(localStorage.getItem(legacySeenKey(username)) ?? 0), ids: [] };
+  return { upTo: null, read: [] };
 }
 
 const TABS = [
@@ -83,11 +86,17 @@ export function NotificationBell({ username }: { username: string }) {
     localStorage.setItem(readKey(username), JSON.stringify(next));
     setRead(next);
   };
-  const isUnread = (n: Notification) => n.id > read.upTo && !read.ids.includes(n.id);
+  const isUnread = (n: Notification) =>
+    !read.read.includes(itemKey(n))
+    && !(read.upTo && n.id <= read.upTo.id && time(n.createdAt) <= time(read.upTo.at));
   const markRead = (n: Notification) => {
-    if (isUnread(n)) save({ ...read, ids: [...read.ids, n.id] });
+    if (isUnread(n)) save({ ...read, read: [...read.read, itemKey(n)] });
   };
-  const markAllRead = () => save({ upTo: Math.max(read.upTo, ...items.map((n) => n.id)), ids: [] });
+  const markAllRead = () => {
+    if (items.length === 0) return;
+    const newestAt = items.reduce((a, n) => (time(n.createdAt) > time(a) ? n.createdAt : a), items[0].createdAt);
+    save({ upTo: { id: Math.max(...items.map((n) => n.id)), at: newestAt }, read: [] });
+  };
 
   const unread = items.filter(isUnread).length;
   const newestFirst = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);

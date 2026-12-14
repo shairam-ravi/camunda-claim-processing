@@ -74,10 +74,29 @@ describe('Notifications panel (R-4, UI-SPEC 5.6, slice 8)', () => {
     expect(await screen.findByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument();
   });
 
-  it('DEC-17: what was read with the old bell stays read', async () => {
-    localStorage.setItem('claims.seenNotification.admin1', '1');
-    mount([created, assigned]);
+  it('R-4: after a database reset (ids start again, newer times), new notifications are unread', async () => {
+    // Read state saved against the old database: everything up to id 500, an hour ago.
+    const anHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    localStorage.setItem('claims.readNotifications.v2.admin1', JSON.stringify({ upTo: { id: 500, at: anHourAgo }, read: [] }));
+    mount([note(1, 'TASK_ASSIGNED'), note(2, 'SLA_BREACH')]);
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
+  });
+
+  it('R-4: an item read before a reset does not make a new item with the same id look read', async () => {
+    const before = note(2, 'TASK_ASSIGNED', { createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() });
+    const { unmount } = mount([before]);
+    const panel = await open(1);
+    await userEvent.click(within(panel).getByRole('link', { name: /Assigned to you/ }));
+    unmount();
+    mount([note(2, 'TASK_ASSIGNED')]); // same id, from the reset database
     expect(await screen.findByRole('button', { name: 'Notifications, 1 unread' })).toBeInTheDocument();
+  });
+
+  it('R-4: read state saved by older versions (id only) is ignored', async () => {
+    localStorage.setItem('claims.readNotifications.admin1', JSON.stringify({ upTo: 500, ids: [] }));
+    localStorage.setItem('claims.seenNotification.admin1', '500');
+    mount([created, assigned]);
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
   });
 
   it('UI-SPEC 5.6: items are grouped by day: Today, Yesterday, then the date', async () => {
