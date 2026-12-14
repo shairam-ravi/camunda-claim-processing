@@ -19,6 +19,6 @@
 - **BPMN/DMN changes go through the `bpmn-modeler` skill.** Never rename an existing element id. In change mode, edit the diagram data (DI) along with the semantics.
 - **Workers are idempotent.** Insert the `claim_event` / `notification` marker row first (unique key), then do the side effect. A repeat is a no-op. Technical failures throw, and become incidents after 3 retries.
 - **Process variables hold IDs and routing fields only** (D-4). That means `requestId`, `claimId`, routes, short `decision`/`reason`/`decidedBy`, and `ruleInputs`. Claim content stays in Postgres.
-- **Never read, print or commit `.env` files** or any other secrets.
+- **Never read, print or commit `.env` files** or any other secrets. This is enforced: `.claude/hooks/block-secrets.mjs` (a `PreToolUse` hook in `.claude/settings.json`) blocks file tools and shell commands that touch credential, key or secret files, `git commit --no-verify`, and commits with such a file staged; `permissions.deny` rules back it up. `.env.example` and `.env.template` stay allowed for the hook, but the `**/.env.*` deny rule also blocks reading and editing them.
 - **Branches:** start each change on a new branch from an up-to-date `master` (`feat/…`, `fix/…`, `chore/…`, `docs/…`), one commit per green slice. Merge through a pull request into `master` once CI is green (it is required); never commit to `master` directly. Delete the branch once it is merged.
 - Don't build anything outside the approved plan. If scope changes, update the plan and stop for approval.
